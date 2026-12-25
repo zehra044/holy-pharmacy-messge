@@ -69,7 +69,14 @@ export function validateListQuery(query) {
     errors.push('isActive must be "true", "false" or "all"');
   }
 
+  // Only customers who owe money. Query values are text, so convert here.
+  let hasBalance;
+  if (query.hasBalance !== undefined) {
+    if (query.hasBalance === 'true') hasBalance = true;
+    else errors.push('hasBalance must be "true" (leave it out for everyone)');
+  }
+
   const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
 
-  return { errors, value: { page, limit, isActive, search } };
+  return { errors, value: { page, limit, isActive, search, hasBalance } };
 }

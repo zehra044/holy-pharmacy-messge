@@ -1,0 +1,35 @@
+export async function listCustomers(actor, { page, limit, isActive, search }) {
+  const where = {
+    businessId: actor.businessId,
+    ...(isActive !== undefined && { isActive }),
+  };
+
+  if (search) {
+    // Typing "061234" should find "+25261234...", so drop a leading 0 for the phone match.
+    const phoneTerm = search.replace(/[\s\-().]/g, '').replace(/^0/, '');
+    where.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      ...(phoneTerm ? [{ phone: { contains: phoneTerm } }] : []),
+    ];
+  }
+
+  const [total, customers] = await Promise.all([
+    prisma.customer.count({ where }),
+    prisma.customer.findMany({
+      where,
+      select: customerSelect,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+
+  const balances = await getBalances(actor.businessId, customers.map((c) => c.id));
+
+  return {
+    customers: customers.map((c) => ({ ...c, balance: formatMoney(balances.get(c.id)) })),
+    page,
+    limit,
+    total,
+  };
+}

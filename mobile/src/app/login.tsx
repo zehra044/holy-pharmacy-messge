@@ -4,6 +4,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     Pressable,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -41,44 +42,66 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={styles.card}>
-        <Text style={styles.title}>Holy Pharmacy</Text>
-        <Text style={styles.subtitle}>Sign in to continue</Text>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.content}>
+          <View style={styles.intro}>
+            <View style={styles.brandMark}>
+              <Text style={styles.brandMarkText}>+</Text>
+            </View>
+            <Text style={styles.eyebrow}>HOLY PHARMACY</Text>
+            <Text style={styles.title}>Welcome back</Text>
+            <Text style={styles.subtitle}>
+              Sign in to manage customer accounts and payments.
+            </Text>
+          </View>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          textContentType="username"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          secureTextEntry
-          textContentType="password"
-          value={password}
-          onChangeText={setPassword}
-          onSubmitEditing={onSubmit}
-        />
+          <View style={styles.card}>
+            <Text style={styles.label}>Email address</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="you@company.com"
+              placeholderTextColor="#9aa69e"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="username"
+              returnKeyType="next"
+              value={email}
+              onChangeText={setEmail}
+            />
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter your password"
+              placeholderTextColor="#9aa69e"
+              secureTextEntry
+              textContentType="password"
+              returnKeyType="done"
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={onSubmit}
+            />
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+            {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Pressable
-          style={[styles.button, busy && styles.buttonBusy]}
-          onPress={onSubmit}
-          disabled={busy}
-        >
-          {busy ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Sign in</Text>
-          )}
-        </Pressable>
-      </View>
+            <Pressable
+              style={[styles.button, busy && styles.buttonBusy]}
+              onPress={onSubmit}
+              disabled={busy}
+            >
+              {busy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.buttonText}>Sign in</Text>
+              )}
+            </Pressable>
+          </View>
+          <Text style={styles.footer}>Secure access for your team</Text>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -87,33 +110,74 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: "center",
-    padding: 24,
-    backgroundColor: "#f4f6f8",
+    padding: 22,
+    backgroundColor: "#f5f7f5",
   },
-  card: { backgroundColor: "#fff", borderRadius: 16, padding: 24, gap: 12 },
-  title: { fontSize: 26, fontWeight: "700", textAlign: "center" },
+  scrollContent: { flexGrow: 1, justifyContent: "center", paddingVertical: 24 },
+  content: { width: "100%", maxWidth: 440, alignSelf: "center" },
+  intro: { alignItems: "center", marginBottom: 26 },
+  brandMark: {
+    width: 58,
+    height: 58,
+    borderRadius: 20,
+    backgroundColor: "#e1f1e7",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  brandMarkText: { color: "#147653", fontSize: 38, fontWeight: "400", lineHeight: 42 },
+  eyebrow: { color: "#147653", fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
+  title: {
+    color: "#183126",
+    fontSize: 29,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 7,
+    letterSpacing: -0.5,
+  },
+  card: {
+    backgroundColor: "#fff",
+    borderRadius: 22,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: "#e7ece8",
+  },
   subtitle: {
     fontSize: 15,
-    color: "#667",
+    color: "#7b8880",
     textAlign: "center",
-    marginBottom: 8,
+    lineHeight: 22,
+    marginTop: 8,
+    maxWidth: 310,
+  },
+  label: {
+    color: "#33443a",
+    fontSize: 13,
+    fontWeight: "700",
+    marginBottom: 7,
+    marginTop: 4,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#d5dae0",
-    borderRadius: 10,
+    borderColor: "#e2e8e3",
+    backgroundColor: "#f9fbf9",
+    borderRadius: 13,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     fontSize: 16,
+    color: "#1d3025",
+    marginBottom: 15,
   },
-  error: { color: "#c0392b", fontSize: 14 },
+  error: { color: "#b63e32", fontSize: 14, lineHeight: 20, marginBottom: 8 },
   button: {
-    backgroundColor: "#0a7c5a",
-    borderRadius: 10,
-    paddingVertical: 14,
+    backgroundColor: "#147653",
+    borderRadius: 14,
+    minHeight: 52,
     alignItems: "center",
-    marginTop: 4,
+    justifyContent: "center",
+    marginTop: 2,
   },
   buttonBusy: { opacity: 0.7 },
-  buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  buttonText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  footer: { color: "#9aa59e", textAlign: "center", fontSize: 12, marginTop: 22 },
 });

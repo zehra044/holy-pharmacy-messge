@@ -56,14 +56,17 @@ export async function createCustomer(actor, { name, phone, notes }) {
   }
 }
 
-export async function listCustomers(actor, { page, limit, isActive, search }) {
+
+export async function listCustomers(
+  actor,
+  { page, limit, isActive, search, hasBalance }
+) {
   const where = {
     businessId: actor.businessId,
     ...(isActive !== undefined && { isActive }),
   };
 
   if (search) {
-    // Typing "061234" should find "+25261234...", so drop a leading 0 for the phone match.
     const phoneTerm = search.replace(/[\s\-().]/g, '').replace(/^0/, '');
     where.OR = [
       { name: { contains: search, mode: 'insensitive' } },
@@ -71,26 +74,67 @@ export async function listCustomers(actor, { page, limit, isActive, search }) {
     ];
   }
 
-  const [total, customers] = await Promise.all([
-    prisma.customer.count({ where }),
-    prisma.customer.findMany({
-      where,
-      select: customerSelect,
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-  ]);
+  // Without balance filtering, preserve existing pagination.
+  if (hasBalance !== true) {
+    const [total, customers] = await Promise.all([
+      prisma.customer.count({ where }),
+      prisma.customer.findMany({
+        where,
+        select: customerSelect,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
 
-  const balances = await getBalances(actor.businessId, customers.map((c) => c.id));
+    const balances = await getBalances(
+      actor.businessId,
+      customers.map((c) => c.id)
+    );
+
+    return {
+      customers: customers.map((c) => ({
+        ...c,
+        balance: formatMoney(balances.get(c.id)),
+      })),
+      page,
+      limit,
+      total,
+    };
+  }
+
+  // Fetch all matching customers before pagination.
+  const allCustomers = await prisma.customer.findMany({
+    where,
+    select: customerSelect,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  });
+
+  const balances = await getBalances(
+    actor.businessId,
+    allCustomers.map((c) => c.id)
+  );
+
+  // Keep only customers with a positive outstanding balance.
+  const owingCustomers = allCustomers.filter((c) =>
+    balances.get(c.id).greaterThan(0)
+  );
+
+  const total = owingCustomers.length;
+  const start = (page - 1) * limit;
+  const paginatedCustomers = owingCustomers.slice(start, start + limit);
 
   return {
-    customers: customers.map((c) => ({ ...c, balance: formatMoney(balances.get(c.id)) })),
+    customers: paginatedCustomers.map((c) => ({
+      ...c,
+      balance: formatMoney(balances.get(c.id)),
+    })),
     page,
     limit,
     total,
   };
 }
+
 export async function getCustomerBalance(actor, id) {
   const customer = await prisma.customer.findFirst({
     where: { id, businessId: actor.businessId },
