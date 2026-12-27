@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { AuthProvider, useAuth } from "../lib/auth";
 
 function RootNavigator() {
-  const { user, loading } = useAuth();
+  const { actorType, loading } = useAuth();
 
   if (loading) {
     return (
@@ -15,7 +15,7 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={actorType === "EMPLOYEE"}>
         <Stack.Screen name="index" options={{ title: "Customers" }} />
         <Stack.Screen
           name="new-customer"
@@ -29,8 +29,15 @@ function RootNavigator() {
           name="reminders"
           options={{ headerShown: false }}
         />
+        <Stack.Screen name="orders" options={{ headerShown: false }} />
+        <Stack.Screen name="employee-order/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={!user}>
+      <Stack.Protected guard={actorType === "CUSTOMER"}>
+        <Stack.Screen name="portal/index" options={{ headerShown: false }} />
+        <Stack.Screen name="portal/new-order" options={{ headerShown: false }} />
+        <Stack.Screen name="portal/order/[id]" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!actorType}>
         <Stack.Screen name="login" />
       </Stack.Protected>
     </Stack>

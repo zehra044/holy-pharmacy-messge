@@ -28,7 +28,18 @@ function httpError(status, message) {
 }
 
 function serialize(record) {
-  return { ...record, amount: record.amount.toFixed(2) };
+  const createdBy = record.createdBy ?? (record.createdByCustomer
+    ? {
+      id: record.createdByCustomer.id,
+      fullName: record.createdByCustomer.customer.name,
+    }
+    : null);
+  return {
+    ...record,
+    amount: record.amount.toFixed(2),
+    createdBy,
+    createdByCustomer: undefined,
+  };
 }
 
 // Managers may only correct recent, smaller records. The Owner handles the rest.
@@ -68,6 +79,9 @@ export async function reverseRecord(kind, actor, id, reason) {
     reversedAt: true,
     reversalReason: true,
     createdBy: { select: { id: true, fullName: true } },
+    createdByCustomer: {
+      select: { id: true, customer: { select: { name: true } } },
+    },
     reversedBy: { select: { id: true, fullName: true } },
     ...cfg.extraSelect,
   };

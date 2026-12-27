@@ -348,6 +348,16 @@ export default function CustomersScreen() {
               style={styles.menuItem}
               onPress={() => {
                 setMenuOpen(false);
+                router.push('/orders');
+              }}
+            >
+              <AppIcon name="credit" size={20} color="#66766d" />
+              <Text style={styles.menuItemText}>Customer orders</Text>
+            </Pressable>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuOpen(false);
                 router.push('/reminders');
               }}
             >

@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import * as controller from '../controllers/customer-portal.controller.js';
+import { requireCustomerAuth } from '../middleware/auth.js';
+
+const router = Router();
+
+router.use(requireCustomerAuth);
+router.get('/profile', controller.getProfile);
+router.get('/summary', controller.getSummary);
+
+export default router;

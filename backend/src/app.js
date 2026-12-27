@@ -7,6 +7,10 @@ import creditRoutes from './routes/credit.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import templateRoutes from './routes/template.routes.js';
 import reminderRoutes from './routes/reminder.routes.js';
+import customerAuthRoutes from './routes/customer-auth.routes.js';
+import customerAccountRoutes from './routes/customer-account.routes.js';
+import customerPortalRoutes from './routes/customer-portal.routes.js';
+import orderRoutes from './routes/order.routes.js';
 
 // ...
 const app = express();
@@ -18,6 +22,10 @@ app.use('/api/credit-entries', creditRoutes);
 // ...
 app.use('/api/message-templates', templateRoutes);
 app.use('/api/reminders', reminderRoutes);
+app.use('/api/customer-auth', customerAuthRoutes);
+app.use('/api/customer-accounts', customerAccountRoutes);
+app.use('/api/customer-portal', customerPortalRoutes);
+app.use('/api/orders', orderRoutes);
 // ...
 app.use('/api/customers', customerRoutes);
 app.get('/api/health', (req, res) => {

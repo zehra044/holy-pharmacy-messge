@@ -25,6 +25,21 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Customer portal
+
+Employees continue to sign in with their work email. An Owner or Manager can open a customer profile and choose **Set up customer portal** to create a separate customer login. Share the registered phone number and initial password with the customer through a private channel. Customers sign in with the business name, their registered phone number, and that password. If business names are not unique, customer sign-in rejects the ambiguous name.
+
+Customers choose **Customer** on the sign-in screen. Product requests remain pending for employee review and do not change the balance. When a customer records products already supplied by Holy Pharmacy, they must enter the invoice number, collection date, item quantities, and prices. Submitting that invoice immediately posts the amount as a customer-attributed credit to that customer's balance; an invoice number can only be recorded once per business. Employees do not get this customer-only submission behavior.
+
+The portal and order endpoints require the additive Prisma migration in `backend/prisma/migrations`. Before starting the backend with the updated code, apply migrations and regenerate Prisma Client from the `backend` directory:
+
+```bash
+npx prisma migrate deploy
+npx prisma generate
+```
+
+Continue setting `EXPO_PUBLIC_API_URL` to the reachable backend URL for the device or emulator.
+
 ## Get a fresh project
 
 When you're ready, run:

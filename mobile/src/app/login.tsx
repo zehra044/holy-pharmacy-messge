@@ -14,22 +14,33 @@ import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, loginCustomer } = useAuth();
+  const [accountType, setAccountType] = useState<"EMPLOYEE" | "CUSTOMER">("EMPLOYEE");
+  const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit() {
     if (busy) return; // ignore double taps
-    if (!email.trim() || !password) {
+    if (accountType === "EMPLOYEE" && (!email.trim() || !password)) {
       setError("Enter your email and password.");
+      return;
+    }
+    if (accountType === "CUSTOMER" && (!businessName.trim() || !phone.trim() || !password)) {
+      setError("Enter your business name, phone number and password.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim().toLowerCase(), password);
+      if (accountType === "EMPLOYEE") {
+        await login(email.trim().toLowerCase(), password);
+      } else {
+        await loginCustomer(businessName.trim(), phone.trim(), password);
+      }
       // On success this screen is replaced automatically.
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong.");
@@ -54,29 +65,97 @@ export default function LoginScreen() {
             <Text style={styles.eyebrow}>HOLY PHARMACY</Text>
             <Text style={styles.title}>Welcome back</Text>
             <Text style={styles.subtitle}>
-              Sign in to manage customer accounts and payments.
+              {accountType === "EMPLOYEE"
+                ? "Sign in to manage customer accounts and payments."
+                : "Sign in to view your account, orders and payment history."}
             </Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>Email address</Text>
+            <View style={styles.accountTabs}>
+              <Pressable
+                style={[styles.accountTab, accountType === "EMPLOYEE" && styles.accountTabActive]}
+                onPress={() => {
+                  setAccountType("EMPLOYEE");
+                  setError(null);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: accountType === "EMPLOYEE" }}
+              >
+                <Text style={[styles.accountTabText, accountType === "EMPLOYEE" && styles.accountTabTextActive]}>
+                  Staff
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.accountTab, accountType === "CUSTOMER" && styles.accountTabActive]}
+                onPress={() => {
+                  setAccountType("CUSTOMER");
+                  setError(null);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: accountType === "CUSTOMER" }}
+              >
+                <Text style={[styles.accountTabText, accountType === "CUSTOMER" && styles.accountTabTextActive]}>
+                  Customer
+                </Text>
+              </Pressable>
+            </View>
+
+            {accountType === "EMPLOYEE" ? (
+              <>
+                <Text style={styles.label}>Email address</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@company.com"
+                  placeholderTextColor="#9aa69e"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  textContentType="username"
+                  returnKeyType="next"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={styles.label}>Business name</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Holy Pharmacy"
+                  placeholderTextColor="#9aa69e"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  value={businessName}
+                  onChangeText={setBusinessName}
+                />
+                <Text style={styles.label}>Phone number</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Your registered phone number"
+                  placeholderTextColor="#9aa69e"
+                  keyboardType="phone-pad"
+                  textContentType="username"
+                  returnKeyType="next"
+                  value={phone}
+                  onChangeText={setPhone}
+                />
+              </>
+            )}
+            {accountType === "CUSTOMER" ? (
+              <Text style={styles.customerHelp}>
+                A pharmacy Owner or Manager must set up your portal access and share an initial password with you. If you have not received one, contact the pharmacy.
+              </Text>
+            ) : null}
+            <Text style={styles.label}>
+              {accountType === "CUSTOMER" ? "Customer password" : "Password"}
+            </Text>
             <TextInput
               style={styles.input}
-              placeholder="you@company.com"
+              placeholder={accountType === "CUSTOMER" ? "Enter the password shared by the pharmacy" : "Enter your password"}
               placeholderTextColor="#9aa69e"
               autoCapitalize="none"
               autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="username"
-              returnKeyType="next"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter your password"
-              placeholderTextColor="#9aa69e"
               secureTextEntry
               textContentType="password"
               returnKeyType="done"
@@ -99,7 +178,9 @@ export default function LoginScreen() {
               )}
             </Pressable>
           </View>
-          <Text style={styles.footer}>Secure access for your team</Text>
+          <Text style={styles.footer}>
+            {accountType === "EMPLOYEE" ? "Secure access for your team" : "Customer account access is provided by the pharmacy"}
+          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -142,6 +223,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#e7ece8",
   },
+  accountTabs: {
+    flexDirection: "row",
+    backgroundColor: "#e9efea",
+    borderRadius: 13,
+    padding: 3,
+    marginBottom: 18,
+  },
+  accountTab: {
+    flex: 1,
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+  },
+  accountTabActive: { backgroundColor: "#fff" },
+  accountTabText: { color: "#859188", fontSize: 13, fontWeight: "700" },
+  accountTabTextActive: { color: "#176849" },
   subtitle: {
     fontSize: 15,
     color: "#7b8880",
@@ -156,6 +254,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 7,
     marginTop: 4,
+  },
+  customerHelp: {
+    color: "#68776d",
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 8,
   },
   input: {
     borderWidth: 1,

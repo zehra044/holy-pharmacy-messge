@@ -10,6 +10,9 @@ const entrySelect = {
   status: true,
   createdAt: true,
   createdBy: { select: { id: true, fullName: true } },
+  createdByCustomer: {
+    select: { id: true, customer: { select: { name: true } } },
+  },
 };
 
 function httpError(status, message) {
@@ -19,7 +22,63 @@ function httpError(status, message) {
 }
 
 function serialize(entry) {
-  return { ...entry, amount: entry.amount.toFixed(2) };
+  const createdBy = entry.createdBy ?? (entry.createdByCustomer
+    ? {
+      id: entry.createdByCustomer.id,
+      fullName: entry.createdByCustomer.customer.name,
+    }
+    : null);
+  return {
+    ...entry,
+    amount: entry.amount.toFixed(2),
+    createdBy,
+    createdByCustomer: undefined,
+  };
+}
+
+export async function createCreditEntryInTransaction(tx, actor, input) {
+  const customerActor = actor.accountType === 'CUSTOMER';
+  const customer = await tx.customer.findFirst({
+    where: { id: input.customerId, businessId: actor.businessId },
+    select: { id: true, isActive: true },
+  });
+  if (!customer) throw httpError(404, 'Customer not found');
+  if (!customer.isActive) throw httpError(400, 'Customer is deactivated');
+
+  const created = await tx.creditEntry.create({
+    data: {
+      businessId: actor.businessId,
+      customerId: input.customerId,
+      amount: input.amount,
+      description: input.description,
+      ...(input.entryDate && { entryDate: input.entryDate }),
+      idempotencyKey: input.idempotencyKey,
+      ...(customerActor
+        ? { createdByCustomerAccountId: actor.id }
+        : { createdById: actor.id }),
+    },
+    select: entrySelect,
+  });
+
+  await tx.auditLog.create({
+    data: {
+      businessId: actor.businessId,
+      ...(customerActor
+        ? { customerAccountId: actor.id, actorType: 'CUSTOMER' }
+        : { userId: actor.id }),
+      action: 'CREDIT_ENTRY_CREATED',
+      entityType: 'CreditEntry',
+      entityId: created.id,
+      after: {
+        customerId: created.customerId,
+        amount: created.amount.toFixed(2),
+        description: created.description,
+        entryDate: created.entryDate,
+      },
+    },
+  });
+
+  return created;
 }
 
 function findByKey(businessId, idempotencyKey) {
@@ -50,45 +109,9 @@ export async function createCreditEntry(actor, input) {
   if (existing) return replay(existing, input);
 
   try {
-    const entry = await prisma.$transaction(async (tx) => {
-      const customer = await tx.customer.findFirst({
-        where: { id: input.customerId, businessId: actor.businessId },
-        select: { id: true, isActive: true },
-      });
-      if (!customer) throw httpError(404, 'Customer not found');
-      if (!customer.isActive) throw httpError(400, 'Customer is deactivated');
-
-      const created = await tx.creditEntry.create({
-        data: {
-          businessId: actor.businessId,
-          customerId: input.customerId,
-          amount: input.amount,
-          description: input.description,
-          ...(input.entryDate && { entryDate: input.entryDate }),
-          idempotencyKey: input.idempotencyKey,
-          createdById: actor.id,
-        },
-        select: entrySelect,
-      });
-
-      await tx.auditLog.create({
-        data: {
-          businessId: actor.businessId,
-          userId: actor.id,
-          action: 'CREDIT_ENTRY_CREATED',
-          entityType: 'CreditEntry',
-          entityId: created.id,
-          after: {
-            customerId: created.customerId,
-            amount: created.amount.toFixed(2),
-            description: created.description,
-            entryDate: created.entryDate,
-          },
-        },
-      });
-
-      return created;
-    });
+    const entry = await prisma.$transaction((tx) =>
+      createCreditEntryInTransaction(tx, actor, input)
+    );
 
     return { entry: serialize(entry), created: true };
   } catch (err) {

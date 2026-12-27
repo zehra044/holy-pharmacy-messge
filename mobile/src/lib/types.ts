@@ -33,3 +33,43 @@ export type HistoryItem = {
   by: string;
   reversalReason: string | null;
 };
+
+export type OrderType = 'REQUEST' | 'ALREADY_TAKEN';
+export type OrderStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'FULFILLED'
+  | 'CONFIRMED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type CustomerOrderItem = {
+  id: string;
+  productName: string;
+  quantity: string;
+  expectedUnitPrice: string | null;
+  confirmedUnitPrice: string | null;
+  notes: string | null;
+};
+
+export type CustomerOrder = {
+  id: string;
+  businessId: string;
+  customerId: string;
+  type: OrderType;
+  status: OrderStatus;
+  invoiceNumber: string | null;
+  notes: string | null;
+  rejectionReason: string | null;
+  collectionDate: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  fulfilledAt: string | null;
+  totalAmount: string | null;
+  business?: { name: string; currency: string };
+  customer?: { id: string; name: string; phone: string };
+  reviewedBy?: { id: string; fullName: string } | null;
+  items: CustomerOrderItem[];
+  creditEntry: { id: string; status: 'POSTED' | 'REVERSED'; amount: string } | null;
+};
