@@ -13,7 +13,7 @@ import {
 
 const UUID = '743410f9-d75c-4f36-a860-aee5a4b37298';
 
-test('accepts a product request with normalized decimal input', () => {
+test('rejects new customer product requests', () => {
   const result = validateCreateOrder({
     type: 'REQUEST',
     idempotencyKey: UUID,
@@ -21,16 +21,7 @@ test('accepts a product request with normalized decimal input', () => {
     items: [{ productName: '  Vitamin   C ', quantity: '2', expectedUnitPrice: '3.5' }],
   });
 
-  assert.deepEqual(result.errors, []);
-  assert.equal(result.value.notes, 'please prepare');
-  assert.equal(result.value.items[0].productName, 'Vitamin C');
-  assert.equal(result.value.items[0].quantity, '2.000');
-  assert.equal(result.value.items[0].expectedUnitPrice, '3.50');
-  assert.deepEqual(validateCreateOrder({
-    type: 'REQUEST',
-    idempotencyKey: UUID,
-    items: [{ productName: 'Vitamin C', quantity: '1' }],
-  }).errors, []);
+  assert.ok(result.errors.includes('Only supplier invoice records are accepted'));
 });
 
 test('requires collection date and positive quantities for already-taken records', () => {
@@ -75,6 +66,25 @@ test('requires one unique confirmed price per submitted order item', () => {
 
   assert.ok(result.errors.some((error) => error.includes('unique valid item id')));
   assert.ok(result.errors.some((error) => error.includes('onCredit')));
+});
+
+test('allows up to 300 invoice items and rejects larger submissions', () => {
+  const items = Array.from({ length: 300 }, (_, index) => ({
+    productName: `Product ${index + 1}`,
+    quantity: '1',
+    expectedUnitPrice: '1.00',
+  }));
+  const invoice = {
+    type: 'ALREADY_TAKEN',
+    idempotencyKey: UUID,
+    collectionDate: new Date().toISOString().slice(0, 10),
+    invoiceNumber: 'INV-300',
+    items,
+  };
+
+  assert.deepEqual(validateCreateOrder(invoice).errors, []);
+  assert.ok(validateCreateOrder({ ...invoice, items: [...items, items[0]] }).errors
+    .includes('items must contain between 1 and 300 products'));
 });
 
 test('requires a rejection reason and only supported review actions', () => {

@@ -127,10 +127,11 @@ model CustomerAccount {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  business       Business      @relation(fields: [businessId], references: [id])
-  customer       Customer      @relation(fields: [businessId, customerId], references: [businessId, id])
-  creditsCreated CreditEntry[] @relation("CreditCreatedByCustomer")
-  auditLogs      AuditLog[]
+  business        Business      @relation(fields: [businessId], references: [id])
+  customer        Customer      @relation(fields: [businessId, customerId], references: [businessId, id])
+  creditsCreated  CreditEntry[] @relation("CreditCreatedByCustomer")
+  paymentsCreated Payment[]     @relation("PaymentCreatedByCustomer")
+  auditLogs       AuditLog[]
 
   @@unique([businessId, customerId])
   @@index([businessId])
@@ -166,27 +167,30 @@ model CreditEntry {
 }
 
 model Payment {
-  id             String        @id @default(uuid()) @db.Uuid
-  businessId     String        @db.Uuid
-  customerId     String        @db.Uuid
-  amount         Decimal       @db.Decimal(12, 2)
-  method         PaymentMethod @default(CASH)
-  paymentDate    DateTime      @default(now())
-  status         RecordStatus  @default(POSTED)
-  idempotencyKey String        @db.Uuid
-  createdById    String        @db.Uuid
-  createdAt      DateTime      @default(now())
-  reversedAt     DateTime?
-  reversedById   String?       @db.Uuid
-  reversalReason String?
+  id                         String        @id @default(uuid()) @db.Uuid
+  businessId                 String        @db.Uuid
+  customerId                 String        @db.Uuid
+  amount                     Decimal       @db.Decimal(12, 2)
+  method                     PaymentMethod @default(CASH)
+  paymentDate                DateTime      @default(now())
+  status                     RecordStatus  @default(POSTED)
+  idempotencyKey             String        @db.Uuid
+  createdById                String?       @db.Uuid
+  createdByCustomerAccountId String?       @db.Uuid
+  createdAt                  DateTime      @default(now())
+  reversedAt                 DateTime?
+  reversedById               String?       @db.Uuid
+  reversalReason             String?
 
-  business   Business @relation(fields: [businessId], references: [id])
-  customer   Customer @relation(fields: [customerId], references: [id])
-  createdBy  User     @relation("PaymentCreatedBy", fields: [createdById], references: [id])
-  reversedBy User?    @relation("PaymentReversedBy", fields: [reversedById], references: [id])
+  business          Business         @relation(fields: [businessId], references: [id])
+  customer          Customer         @relation(fields: [customerId], references: [id])
+  createdBy         User?            @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  createdByCustomer CustomerAccount? @relation("PaymentCreatedByCustomer", fields: [createdByCustomerAccountId], references: [id], onDelete: Restrict)
+  reversedBy        User?            @relation("PaymentReversedBy", fields: [reversedById], references: [id])
 
   @@unique([businessId, idempotencyKey])
   @@index([customerId, status])
+  @@index([createdByCustomerAccountId])
 }
 
 model MessageTemplate {

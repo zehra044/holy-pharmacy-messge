@@ -11,6 +11,9 @@ const paymentSelect = {
   status: true,
   createdAt: true,
   createdBy: { select: { id: true, fullName: true } },
+  createdByCustomer: {
+    select: { id: true, customer: { select: { name: true } } },
+  },
   reversedAt: true,
   reversalReason: true,
   reversedBy: { select: { id: true, fullName: true } },
@@ -23,7 +26,18 @@ function httpError(status, message) {
 }
 
 function serialize(payment) {
-  return { ...payment, amount: payment.amount.toFixed(2) };
+  const createdBy = payment.createdBy ?? (payment.createdByCustomer
+    ? {
+      id: payment.createdByCustomer.id,
+      fullName: payment.createdByCustomer.customer.name,
+    }
+    : null);
+  return {
+    ...payment,
+    amount: payment.amount.toFixed(2),
+    createdBy,
+    createdByCustomer: undefined,
+  };
 }
 
 function findByKey(businessId, idempotencyKey) {
@@ -53,6 +67,11 @@ async function withBalance(actor, result) {
 }
 
 export async function createPayment(actor, input) {
+  const customerActor = actor.accountType === 'CUSTOMER';
+  if (customerActor && input.customerId !== actor.customerId) {
+    throw httpError(403, 'Customers can only record payments on their own account');
+  }
+
   // A retry of something already saved returns the original.
   const existing = await findByKey(actor.businessId, input.idempotencyKey);
   if (existing) return withBalance(actor, replay(existing, input));
@@ -74,7 +93,9 @@ export async function createPayment(actor, input) {
           method: input.method,
           ...(input.paymentDate && { paymentDate: input.paymentDate }),
           idempotencyKey: input.idempotencyKey,
-          createdById: actor.id,
+          ...(customerActor
+            ? { createdByCustomerAccountId: actor.id }
+            : { createdById: actor.id }),
         },
         select: paymentSelect,
       });
@@ -82,8 +103,10 @@ export async function createPayment(actor, input) {
       await tx.auditLog.create({
         data: {
           businessId: actor.businessId,
-          userId: actor.id,
-          action: 'PAYMENT_RECORDED',
+          ...(customerActor
+            ? { customerAccountId: actor.id, actorType: 'CUSTOMER' }
+            : { userId: actor.id }),
+          action: customerActor ? 'CUSTOMER_PAYMENT_RECORDED' : 'PAYMENT_RECORDED',
           entityType: 'Payment',
           entityId: created.id,
           after: {
@@ -107,6 +130,14 @@ export async function createPayment(actor, input) {
     }
     throw err;
   }
+}
+
+export function createCustomerPayment(actor, input) {
+  return createPayment(actor, {
+    ...input,
+    customerId: actor.customerId,
+    method: 'CASH',
+  });
 }
 
 export async function listPayments(actor, { customerId, page, limit }) {

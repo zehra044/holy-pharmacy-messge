@@ -29,9 +29,13 @@ You can start developing by editing the files inside the **src/app** directory. 
 
 Employees continue to sign in with their work email. An Owner or Manager can open a customer profile and choose **Set up customer portal** to create a separate customer login. Share the registered phone number and initial password with the customer through a private channel. Customers sign in with the business name, their registered phone number, and that password. If business names are not unique, customer sign-in rejects the ambiguous name.
 
-Customers choose **Customer** on the sign-in screen. Product requests remain pending for employee review and do not change the balance. When a customer records products already supplied by Holy Pharmacy, they must enter the invoice number, collection date, item quantities, and prices. Submitting that invoice immediately posts the amount as a customer-attributed credit to that customer's balance; an invoice number can only be recorded once per business. Employees do not get this customer-only submission behavior.
+Customers choose **Customer** on the sign-in screen. The portal is for recording Holy Pharmacy invoices, not requesting new products. Customers enter the invoice number, collection date, quantities, and prices for up to 300 items; the collection date defaults to today and can be changed with the native date picker. Confirming an invoice immediately posts a customer-attributed credit to that customer's balance, and an invoice number can only be recorded once per business.
 
-The portal and order endpoints require the additive Prisma migration in `backend/prisma/migrations`. Before starting the backend with the updated code, apply migrations and regenerate Prisma Client from the `backend` directory:
+Customers can also record cash they have already paid to Holy Pharmacy. Confirming a cash payment immediately reduces their balance and is attributed to their customer account for audit and correction.
+
+On the staff side, Payment reminders lets staff search and select the customers who should receive a reminder. Each selected customer gets a personalized SMS composer one at a time; unselected customers are skipped. The app uses green (`#147653`) for primary actions and positive financial states, and royal blue (`#4169E1`) for navigation, selected options, and secondary actions. Keep the two roles distinct; use neutral surfaces and text for layout and content.
+
+The portal, invoice, and customer-payment endpoints require the additive Prisma migrations in `backend/prisma/migrations`. Before starting the backend with the updated code, apply migrations and regenerate Prisma Client from the `backend` directory:
 
 ```bash
 npx prisma migrate deploy

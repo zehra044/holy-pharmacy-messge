@@ -7,14 +7,7 @@ const METHODS = ['CASH', 'MOBILE_MONEY', 'BANK_TRANSFER', 'OTHER'];
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function validateCreatePayment(body) {
-  const errors = [];
-
-  const customerId = body?.customerId;
-  const idempotencyKey = body?.idempotencyKey;
-  if (!isUuid(customerId)) errors.push('customerId must be a valid id');
-  if (!isUuid(idempotencyKey)) errors.push('idempotencyKey must be a UUID');
-
+function validateAmount(body, errors) {
   let amount = null;
   const isTextOrNumber = typeof body?.amount === 'string' || typeof body?.amount === 'number';
   const raw = isTextOrNumber ? String(body.amount).trim() : '';
@@ -26,14 +19,10 @@ export function validateCreatePayment(body) {
     else if (dec.gt(MAX_PAYMENT_AMOUNT)) errors.push(`amount cannot exceed ${MAX_PAYMENT_AMOUNT}`);
     else amount = dec.toFixed(2);
   }
+  return amount;
+}
 
-  let method = 'CASH';
-  if (body?.method !== undefined && body.method !== null) {
-    const m = typeof body.method === 'string' ? body.method.trim().toUpperCase() : '';
-    if (!METHODS.includes(m)) errors.push(`method must be one of: ${METHODS.join(', ')}`);
-    else method = m;
-  }
-
+function validatePaymentDate(body, errors) {
   let paymentDate = null;
   if (body?.paymentDate !== undefined && body.paymentDate !== null) {
     const d = typeof body.paymentDate === 'string' ? new Date(body.paymentDate) : new Date(NaN);
@@ -48,8 +37,35 @@ export function validateCreatePayment(body) {
       paymentDate = d;
     }
   }
+  return paymentDate;
+}
+
+export function validateCreatePayment(body) {
+  const errors = [];
+  const customerId = body?.customerId;
+  const idempotencyKey = body?.idempotencyKey;
+  if (!isUuid(customerId)) errors.push('customerId must be a valid id');
+  if (!isUuid(idempotencyKey)) errors.push('idempotencyKey must be a UUID');
+
+  const amount = validateAmount(body, errors);
+  let method = 'CASH';
+  if (body?.method !== undefined && body.method !== null) {
+    const m = typeof body.method === 'string' ? body.method.trim().toUpperCase() : '';
+    if (!METHODS.includes(m)) errors.push(`method must be one of: ${METHODS.join(', ')}`);
+    else method = m;
+  }
+  const paymentDate = validatePaymentDate(body, errors);
 
   return { errors, value: { customerId, idempotencyKey, amount, method, paymentDate } };
+}
+
+export function validateCreateCustomerPayment(body) {
+  const errors = [];
+  const idempotencyKey = body?.idempotencyKey;
+  if (!isUuid(idempotencyKey)) errors.push('idempotencyKey must be a UUID');
+  const amount = validateAmount(body, errors);
+  const paymentDate = validatePaymentDate(body, errors);
+  return { errors, value: { idempotencyKey, amount, paymentDate, method: 'CASH' } };
 }
 
 export function validatePaymentListQuery(query) {

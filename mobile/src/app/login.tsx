@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   },
   accountTabActive: { backgroundColor: "#fff" },
   accountTabText: { color: "#859188", fontSize: 13, fontWeight: "700" },
-  accountTabTextActive: { color: "#176849" },
+  accountTabTextActive: { color: "#4169e1" },
   subtitle: {
     fontSize: 15,
     color: "#7b8880",

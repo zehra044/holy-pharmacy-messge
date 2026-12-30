@@ -290,9 +290,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
   },
-  chipActive: { backgroundColor: '#e6f3eb', borderColor: '#aad0b8' },
+  chipActive: { backgroundColor: '#eef2ff', borderColor: '#c7d2fe' },
   chipText: { fontSize: 13, color: '#526158', fontWeight: '600' },
-  chipTextActive: { color: '#176849', fontWeight: '700' },
+  chipTextActive: { color: '#4169e1', fontWeight: '700' },
   errorBox: { backgroundColor: '#fff1ef', borderRadius: 12, padding: 11 },
   error: { color: '#b63e32', fontSize: 13, lineHeight: 19 },
   correctionNotice: {

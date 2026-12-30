@@ -7,5 +7,6 @@ const router = Router();
 router.use(requireCustomerAuth);
 router.get('/profile', controller.getProfile);
 router.get('/summary', controller.getSummary);
+router.post('/payments', controller.createPayment);
 
 export default router;

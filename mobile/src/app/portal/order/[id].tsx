@@ -87,7 +87,7 @@ export default function CustomerOrderDetailsScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <AppIcon name="back" size={20} color="#1e3b2d" />
+          <AppIcon name="back" size={20} color="#4169e1" />
         </Pressable>
         <Text style={styles.headerTitle}>Order details</Text>
       </View>
@@ -211,7 +211,7 @@ export default function CustomerOrderDetailsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f5f7f5' },
   header: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, gap: 12, backgroundColor: '#f9fbf9', borderBottomWidth: 1, borderBottomColor: '#e9eeea' },
-  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#e8f2eb', alignItems: 'center', justifyContent: 'center' },
+  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#eef2ff', alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: '#25382d', fontSize: 16, fontWeight: '800' },
   content: { padding: 16, paddingBottom: 35 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   itemCard: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e8ede9', padding: 14, marginBottom: 8 },
   itemHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   itemName: { color: '#25382d', fontSize: 14, fontWeight: '700', flex: 1 },
-  quantity: { color: '#176849', fontSize: 13, fontWeight: '800' },
+  quantity: { color: '#4169e1', fontSize: 13, fontWeight: '800' },
   itemAmountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 9 },
   itemAmountLabel: { color: '#78857d', fontSize: 11 },
   itemAmountValue: { color: '#3e5548', fontSize: 12, fontWeight: '700' },

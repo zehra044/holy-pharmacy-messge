@@ -53,7 +53,7 @@ export default function NewCustomerScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back to customers"
         >
-          <AppIcon name="back" size={20} color="#1e3b2d" />
+          <AppIcon name="back" size={20} color="#4169e1" />
         </Pressable>
         <Text style={styles.headerTitle}>Customer profile</Text>
       </View>
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 13,
-    backgroundColor: '#e8f2eb',
+    backgroundColor: '#eef2ff',
     alignItems: 'center',
     justifyContent: 'center',
   },

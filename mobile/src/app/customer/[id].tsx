@@ -118,7 +118,7 @@ function HistoryRow({
             accessibilityRole="button"
             accessibilityLabel={`Correct ${isCredit ? 'credit' : 'payment'}`}
           >
-            <AppIcon name="edit" size={13} color="#176849" />
+            <AppIcon name="edit" size={13} color="#4169e1" />
             <Text style={styles.correctButtonText}>Correct</Text>
           </Pressable>
         ) : null}
@@ -424,7 +424,7 @@ export default function CustomerDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back to customers"
         >
-          <AppIcon name="back" size={21} color="#1e3b2d" />
+          <AppIcon name="back" size={21} color="#4169e1" />
         </Pressable>
         <View style={styles.topIdentity}>
           <View style={styles.topAvatar}>
@@ -452,7 +452,7 @@ export default function CustomerDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel="Edit customer details"
         >
-          <AppIcon name="edit" size={19} color="#176849" />
+          <AppIcon name="edit" size={19} color="#4169e1" />
           <Text style={styles.topEditText}>Edit</Text>
         </Pressable>
       </View>
@@ -542,7 +542,7 @@ export default function CustomerDetailScreen() {
                     onPress={openEdit}
                     accessibilityRole="button"
                   >
-                    <AppIcon name="edit" size={17} color="#176849" />
+                    <AppIcon name="edit" size={17} color="#4169e1" />
                     <Text style={styles.editProfileText}>Edit customer</Text>
                   </Pressable>
                   {canManageCustomers ? (
@@ -558,14 +558,14 @@ export default function CustomerDetailScreen() {
                       {savingStatus ? (
                         <ActivityIndicator
                           size="small"
-                          color={customer.isActive ? "#b3483d" : "#176849"}
+                          color={customer.isActive ? "#b3483d" : "#4169e1"}
                         />
                       ) : (
                         <>
                           <AppIcon
                             name={customer.isActive ? "archive" : "person"}
                             size={17}
-                            color={customer.isActive ? "#b3483d" : "#176849"}
+                            color={customer.isActive ? "#b3483d" : "#4169e1"}
                           />
                           <Text
                             style={[
@@ -603,7 +603,7 @@ export default function CustomerDetailScreen() {
                     disabled={!customer.isActive}
                     accessibilityRole="button"
                   >
-                    <AppIcon name="person" size={17} color="#176849" />
+                    <AppIcon name="person" size={17} color="#4169e1" />
                     <Text style={styles.portalButtonText}>
                       {portalAccount ? "Portal access active" : "Set up customer portal"}
                     </Text>
@@ -993,7 +993,7 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: 15,
-    backgroundColor: "#dceee2",
+    backgroundColor: "#dfe6ff",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1015,7 +1015,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     marginLeft: 8,
   },
-  topEditText: { color: "#176849", fontSize: 12, fontWeight: "700" },
+  topEditText: { color: "#4169e1", fontSize: 12, fontWeight: "700" },
   center: {
     flex: 1,
     justifyContent: "center",
@@ -1068,10 +1068,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
-    backgroundColor: "#e8f2eb",
+    backgroundColor: "#eef2ff",
     borderRadius: 13,
   },
-  editProfileText: { color: "#176849", fontSize: 13, fontWeight: "700" },
+  editProfileText: { color: "#4169e1", fontSize: 13, fontWeight: "700" },
   statusButton: {
     flex: 1,
     minHeight: 46,
@@ -1083,10 +1083,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   deactivateButton: { backgroundColor: "#fff6f4", borderColor: "#f2ded9" },
-  reactivateButton: { backgroundColor: "#e8f2eb", borderColor: "#d9eae0" },
+  reactivateButton: { backgroundColor: "#eef2ff", borderColor: "#d7ddff" },
   statusButtonText: { fontSize: 13, fontWeight: "700" },
   deactivateText: { color: "#b3483d" },
-  reactivateText: { color: "#176849" },
+  reactivateText: { color: "#4169e1" },
   statusError: { color: "#b63e32", fontSize: 12, marginHorizontal: 18, marginBottom: 8 },
   portalButton: {
     minHeight: 45,
@@ -1096,12 +1096,12 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#d9eae0",
+    borderColor: "#d7ddff",
     borderRadius: 13,
     marginHorizontal: 16,
     marginBottom: 13,
   },
-  portalButtonText: { color: "#176849", fontSize: 13, fontWeight: "700" },
+  portalButtonText: { color: "#4169e1", fontSize: 13, fontWeight: "700" },
   badge: {
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -1180,9 +1180,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 10,
-    backgroundColor: "#e8f2eb",
+    backgroundColor: "#eef2ff",
   },
-  correctButtonText: { color: "#176849", fontSize: 11, fontWeight: "700" },
+  correctButtonText: { color: "#4169e1", fontSize: 11, fontWeight: "700" },
   amount: { fontSize: 15, fontWeight: "800" },
   amountCredit: { color: "#b84b3e" },
   amountPayment: { color: "#147653" },
@@ -1204,7 +1204,7 @@ const styles = StyleSheet.create({
   correctionTitle: { color: "#665126", fontSize: 13, fontWeight: "800" },
   correctionDescription: { color: "#7b6330", fontSize: 12, lineHeight: 17 },
   continueButton: {
-    backgroundColor: "#176849",
+    backgroundColor: "#4169e1",
     borderRadius: 11,
     paddingHorizontal: 13,
     paddingVertical: 10,

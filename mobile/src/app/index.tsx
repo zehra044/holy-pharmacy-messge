@@ -153,7 +153,7 @@ export default function CustomersScreen() {
             accessibilityRole="button"
             accessibilityLabel="Open navigation menu"
           >
-            <AppIcon name="menu" size={22} color="#173b2c" />
+            <AppIcon name="menu" size={22} color="#4169e1" />
           </Pressable>
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>HOLY PHARMACY</Text>
@@ -341,7 +341,7 @@ export default function CustomersScreen() {
               style={[styles.menuItem, styles.menuItemActive]}
               onPress={() => setMenuOpen(false)}
             >
-              <AppIcon name="home" size={20} color="#147653" />
+              <AppIcon name="home" size={20} color="#4169e1" />
               <Text style={styles.menuItemTextActive}>Customers</Text>
             </Pressable>
             <Pressable
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#e8f2eb',
+    backgroundColor: '#eef2ff',
   },
   eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: '#53856b' },
   title: { fontSize: 29, fontWeight: '800', color: '#13271e', marginTop: 4, letterSpacing: -0.5 },
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   },
   statusTabActive: { backgroundColor: '#fff', shadowColor: '#183126', shadowOpacity: 0.06, shadowRadius: 3, elevation: 1 },
   statusTabText: { color: '#859188', fontSize: 13, fontWeight: '700' },
-  statusTabTextActive: { color: '#176849' },
+  statusTabTextActive: { color: '#4169e1' },
   listHeading: {
     marginHorizontal: 20,
     marginTop: 7,
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: '#dceee2',
+    backgroundColor: '#e6f3eb',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -610,9 +610,9 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     marginBottom: 5,
   },
-  menuItemActive: { backgroundColor: '#eaf4ed' },
+  menuItemActive: { backgroundColor: '#eef2ff' },
   menuItemText: { color: '#5d6c63', fontSize: 14, fontWeight: '600' },
-  menuItemTextActive: { color: '#176849', fontSize: 14, fontWeight: '800' },
+  menuItemTextActive: { color: '#4169e1', fontSize: 14, fontWeight: '800' },
   drawerSpacer: { flex: 1 },
   signOutItem: {
     borderTopWidth: 1,

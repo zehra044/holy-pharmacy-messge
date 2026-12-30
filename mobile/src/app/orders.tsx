@@ -56,7 +56,7 @@ export default function EmployeeOrdersScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <AppIcon name="back" size={20} color="#1e3b2d" />
+          <AppIcon name="back" size={20} color="#4169e1" />
         </Pressable>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>CUSTOMER PORTAL</Text>
@@ -129,26 +129,26 @@ export default function EmployeeOrdersScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f5f7f5' },
   header: { minHeight: 66, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, gap: 12, backgroundColor: '#f9fbf9', borderBottomWidth: 1, borderBottomColor: '#e9eeea' },
-  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#e8f2eb', alignItems: 'center', justifyContent: 'center' },
+  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#eef2ff', alignItems: 'center', justifyContent: 'center' },
   headerCopy: { flex: 1 },
   eyebrow: { color: '#628471', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   title: { color: '#25382d', fontSize: 18, fontWeight: '800', marginTop: 2 },
-  count: { color: '#176849', backgroundColor: '#e8f2eb', borderRadius: 12, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 7, fontSize: 12, fontWeight: '800' },
+  count: { color: '#4169e1', backgroundColor: '#eef2ff', borderRadius: 12, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 7, fontSize: 12, fontWeight: '800' },
   list: { paddingHorizontal: 15, paddingBottom: 30 },
   filters: { flexDirection: 'row', gap: 7, paddingVertical: 13 },
   filter: { paddingHorizontal: 11, minHeight: 35, justifyContent: 'center', backgroundColor: '#e9efea', borderRadius: 11 },
-  filterActive: { backgroundColor: '#147653' },
+  filterActive: { backgroundColor: '#4169e1' },
   filterText: { color: '#65736b', fontSize: 11, fontWeight: '700' },
   filterTextActive: { color: '#fff' },
   card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 15, padding: 14, marginBottom: 9 },
   cardHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   customerName: { color: '#23372c', fontSize: 15, fontWeight: '800', flex: 1 },
-  status: { color: '#176849', fontSize: 10, fontWeight: '700', textTransform: 'capitalize', backgroundColor: '#e8f2eb', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
+  status: { color: '#4169e1', fontSize: 10, fontWeight: '700', textTransform: 'capitalize', backgroundColor: '#eef2ff', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
   type: { color: '#42564a', fontSize: 12, fontWeight: '700', marginTop: 8 },
   muted: { color: '#87938b', fontSize: 11, marginTop: 4 },
   products: { color: '#64736a', fontSize: 12, lineHeight: 18, marginTop: 8 },
   emptyCard: { backgroundColor: '#fff', borderRadius: 14, padding: 18, alignItems: 'center', gap: 8 },
   emptyText: { color: '#87938b', fontSize: 13, textAlign: 'center' },
   errorText: { color: '#b63e32', fontSize: 13, textAlign: 'center' },
-  retry: { color: '#147653', fontSize: 13, fontWeight: '700' },
+  retry: { color: '#4169e1', fontSize: 13, fontWeight: '700' },
 });

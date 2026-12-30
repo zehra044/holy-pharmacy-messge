@@ -92,8 +92,11 @@ async function getOrderById(actor, id, customerOnly = false) {
 }
 
 export async function createOrder(actor, input) {
-  if (input.type === 'ALREADY_TAKEN' && actor.accountType !== 'CUSTOMER') {
-    throw httpError(403, 'Only customers can record supplier invoices');
+  if (actor.accountType !== 'CUSTOMER') {
+    throw httpError(403, 'Customer authentication is required to record supplier invoices');
+  }
+  if (input.type !== 'ALREADY_TAKEN') {
+    throw httpError(403, 'Customer product requests are no longer available');
   }
 
   const existing = await prisma.customerOrder.findFirst({

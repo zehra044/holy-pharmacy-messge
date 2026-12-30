@@ -5,6 +5,7 @@ const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
 const QUANTITY_PATTERN = /^\d+(\.\d{1,3})?$/;
 const MAX_UNIT_PRICE = new Prisma.Decimal('9999999999.99');
 const MAX_QUANTITY = new Prisma.Decimal('999999999.999');
+const MAX_ORDER_ITEMS = 300;
 const ORDER_TYPES = ['REQUEST', 'ALREADY_TAKEN'];
 const ORDER_STATUSES = [
   'SUBMITTED',
@@ -17,8 +18,8 @@ const ORDER_STATUSES = [
 ];
 
 function validateItems(items, errors, requireConfirmedPrice = false, requireExpectedPrice = false) {
-  if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
-    errors.push('items must contain between 1 and 50 products');
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_ORDER_ITEMS) {
+    errors.push(`items must contain between 1 and ${MAX_ORDER_ITEMS} products`);
     return [];
   }
 
@@ -98,7 +99,7 @@ export function validateCreateOrder(body) {
   const notes = body?.notes === undefined || body?.notes === null
     ? null
     : typeof body.notes === 'string' ? body.notes.trim().replace(/\s+/g, ' ') : undefined;
-  if (!ORDER_TYPES.includes(type)) errors.push('type must be REQUEST or ALREADY_TAKEN');
+  if (type !== 'ALREADY_TAKEN') errors.push('Only supplier invoice records are accepted');
   if (!isUuid(idempotencyKey)) errors.push('idempotencyKey must be a UUID');
   if (notes === undefined || (notes && notes.length > 1000)) errors.push('notes must be 1000 characters or fewer');
 

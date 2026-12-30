@@ -9,6 +9,9 @@ const paymentSelect = {
   status: true,
   reversalReason: true,
   createdBy: { select: { fullName: true } },
+  createdByCustomer: {
+    select: { customer: { select: { name: true } } },
+  },
 };
 
 const creditSelect = {
@@ -65,7 +68,14 @@ export async function getSummary(actor) {
   }));
   return {
     balance,
-    payments: payments.map((item) => ({ ...item, amount: item.amount.toFixed(2) })),
+    payments: payments.map((item) => ({
+      ...item,
+      amount: item.amount.toFixed(2),
+      createdBy: item.createdBy ?? {
+        fullName: item.createdByCustomer.customer.name,
+      },
+      createdByCustomer: undefined,
+    })),
     credits: serializedCredits,
   };
 }

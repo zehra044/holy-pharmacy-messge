@@ -18,7 +18,7 @@ import { formatMoney, isPositive } from '../../lib/money';
 import { calculateExpectedOrderTotal } from '../../lib/order-money';
 import type { Balance, CustomerOrder, OrderType } from '../../lib/types';
 
-type Tab = 'HOME' | 'ORDERS' | 'RECORDS' | 'PAYMENTS' | 'PROFILE';
+type Tab = 'HOME' | 'RECORDS' | 'PAYMENTS' | 'PROFILE';
 type PortalSummary = {
   balance: Balance;
   payments: {
@@ -48,8 +48,7 @@ type PortalProfile = {
 
 const MENU_ITEMS: { id: Tab; label: string; tabLabel: string; icon: 'home' | 'credit' | 'archive' | 'payments' | 'person' }[] = [
   { id: 'HOME', label: 'Overview', tabLabel: 'Home', icon: 'home' },
-  { id: 'ORDERS', label: 'My orders', tabLabel: 'Orders', icon: 'credit' },
-  { id: 'RECORDS', label: 'Products taken', tabLabel: 'Taken', icon: 'archive' },
+  { id: 'RECORDS', label: 'Supplier invoices', tabLabel: 'Invoices', icon: 'archive' },
   { id: 'PAYMENTS', label: 'Payments', tabLabel: 'Payments', icon: 'payments' },
   { id: 'PROFILE', label: 'My profile', tabLabel: 'Profile', icon: 'person' },
 ];
@@ -147,15 +146,10 @@ export default function CustomerPortalScreen() {
   const prefix = amountPrefix(currency);
   const customerName = profile?.customer?.name ?? customerAccount?.customer.name ?? 'Customer';
   const businessName = profile?.business?.name ?? customerAccount?.business.name ?? 'Holy Pharmacy';
-  const requests = orders.filter((order) => order.type === 'REQUEST');
   const records = orders.filter((order) => order.type === 'ALREADY_TAKEN');
   const pendingCount = orders.filter((order) =>
     ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(order.status)
   ).length;
-
-  function createOrder(type: OrderType) {
-    router.push({ pathname: '/portal/new-order', params: { type } });
-  }
 
   function renderHome() {
     if (!summary) return null;
@@ -181,13 +175,13 @@ export default function CustomerPortalScreen() {
         </View>
 
         <View style={styles.quickActions}>
-          <Pressable style={styles.primaryAction} onPress={() => createOrder('REQUEST')}>
+          <Pressable style={styles.primaryAction} onPress={() => router.push('/portal/new-invoice')}>
             <AppIcon name="add" color="#fff" size={19} />
-            <Text style={styles.actionText}>New order</Text>
+            <Text style={styles.actionText}>Record supplier invoice</Text>
           </Pressable>
-          <Pressable style={styles.secondaryAction} onPress={() => createOrder('ALREADY_TAKEN')}>
-            <AppIcon name="credit" color="#176849" size={19} />
-            <Text style={styles.secondaryActionText}>Record products taken</Text>
+          <Pressable style={styles.secondaryAction} onPress={() => router.push('/portal/new-payment')}>
+            <AppIcon name="payments" color="#4169e1" size={19} />
+            <Text style={styles.secondaryActionText}>Record cash payment</Text>
           </Pressable>
         </View>
         <View style={styles.sectionHeading}>
@@ -198,9 +192,9 @@ export default function CustomerPortalScreen() {
           <OrderCard key={order.id} order={order} currency={currency} />
         ))}
         {orders.length === 0 ? (
-          <Text style={styles.emptyText}>Your orders and product records will appear here.</Text>
+          <Text style={styles.emptyText}>Your supplier invoices will appear here.</Text>
         ) : null}
-        <Text style={styles.sectionTitle}>Recent products taken</Text>
+        <Text style={styles.sectionTitle}>Recent supplier invoices</Text>
         {records.slice(0, 3).map((order) => (
           <OrderCard key={order.id} order={order} currency={currency} />
         ))}
@@ -217,19 +211,31 @@ export default function CustomerPortalScreen() {
   }
 
   function renderPayments() {
-    if (!summary?.payments.length) return <Text style={styles.emptyText}>No payments recorded yet.</Text>;
-    return summary.payments.map((payment) => (
-      <View key={payment.id} style={styles.historyCard}>
-        <View style={styles.orderHeader}>
-          <Text style={styles.orderTitle}>{payment.method.replaceAll('_', ' ')}</Text>
-          <Text style={[styles.historyAmount, payment.status === 'REVERSED' && styles.reversedAmount]}>
-            {formatMoney(payment.amount, prefix)}
-          </Text>
-        </View>
-        <Text style={styles.muted}>{displayDate(payment.paymentDate)} · {payment.status.toLowerCase()}</Text>
-        {payment.reversalReason ? <Text style={styles.rejection}>Reversal: {payment.reversalReason}</Text> : null}
-      </View>
-    ));
+    return (
+      <>
+        <Pressable style={styles.primaryAction} onPress={() => router.push('/portal/new-payment')}>
+          <AppIcon name="payments" color="#fff" size={19} />
+          <Text style={styles.actionText}>Record cash payment</Text>
+        </Pressable>
+        {!summary?.payments.length ? (
+          <Text style={styles.emptyText}>No payments recorded yet.</Text>
+        ) : summary.payments.map((payment) => (
+          <View key={payment.id} style={styles.historyCard}>
+            <View style={styles.orderHeader}>
+              <Text style={styles.orderTitle}>{payment.method.replaceAll('_', ' ')}</Text>
+              <Text style={[styles.historyAmount, payment.status === 'REVERSED' && styles.reversedAmount]}>
+                {formatMoney(payment.amount, prefix)}
+              </Text>
+            </View>
+            <Text style={styles.muted}>{displayDate(payment.paymentDate)} · {payment.status.toLowerCase()}</Text>
+            <Text style={styles.muted}>Recorded by {payment.createdBy.fullName}</Text>
+            {payment.reversalReason ? (
+              <Text style={styles.rejection}>Reversal: {payment.reversalReason}</Text>
+            ) : null}
+          </View>
+        ))}
+      </>
+    );
   }
 
   function renderProfile() {
@@ -252,7 +258,6 @@ export default function CustomerPortalScreen() {
   function renderTab() {
     switch (tab) {
       case 'HOME': return renderHome();
-      case 'ORDERS': return renderOrders(requests);
       case 'RECORDS': return renderOrders(records);
       case 'PAYMENTS': return renderPayments();
       case 'PROFILE': return renderProfile();
@@ -268,7 +273,7 @@ export default function CustomerPortalScreen() {
           accessibilityRole="button"
           accessibilityLabel="Open customer menu"
         >
-          <AppIcon name="menu" color="#176849" size={22} />
+          <AppIcon name="menu" color="#4169e1" size={22} />
         </Pressable>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>{businessName}</Text>
@@ -317,7 +322,7 @@ export default function CustomerPortalScreen() {
             accessibilityLabel={item.label}
             accessibilityState={{ selected: tab === item.id }}
           >
-            <AppIcon name={item.icon} size={19} color={tab === item.id ? '#147653' : '#89958d'} />
+            <AppIcon name={item.icon} size={19} color={tab === item.id ? '#4169e1' : '#89958d'} />
             <Text style={[styles.tabBarLabel, tab === item.id && styles.tabBarLabelActive]}>
               {item.tabLabel}
             </Text>
@@ -381,7 +386,7 @@ export default function CustomerPortalScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: tab === item.id }}
                 >
-                  <AppIcon name={item.icon} size={19} color={tab === item.id ? '#176849' : '#829087'} />
+                  <AppIcon name={item.icon} size={19} color={tab === item.id ? '#4169e1' : '#829087'} />
                   <Text style={[styles.menuItemText, tab === item.id && styles.menuItemTextActive]}>
                     {item.label}
                   </Text>
@@ -412,19 +417,19 @@ export default function CustomerPortalScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f5f7f5' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, paddingVertical: 14, gap: 12, backgroundColor: '#f9fbf9', borderBottomWidth: 1, borderBottomColor: '#e9eeea' },
-  menuButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#e7f2ea', alignItems: 'center', justifyContent: 'center' },
+  menuButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#eef2ff', alignItems: 'center', justifyContent: 'center' },
   headerCopy: { flex: 1 },
   eyebrow: { color: '#628471', fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
   title: { color: '#193126', fontSize: 20, fontWeight: '800', marginTop: 3 },
-  headerMark: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#dceee2', alignItems: 'center', justifyContent: 'center' },
+  headerMark: { width: 42, height: 42, borderRadius: 15, backgroundColor: '#e6f3eb', alignItems: 'center', justifyContent: 'center' },
   headerAvatarText: { color: '#147653', fontSize: 16, fontWeight: '800' },
   loader: { marginTop: 38 },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
   tabBar: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 4, paddingTop: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e8ede9' },
   tabBarItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 4 },
   tabBarLabel: { color: '#89958d', fontSize: 9, fontWeight: '600' },
-  tabBarLabelActive: { color: '#147653', fontWeight: '800' },
-  balanceCard: { backgroundColor: '#173d2e', padding: 21, borderRadius: 21, marginBottom: 13 },
+  tabBarLabelActive: { color: '#4169e1', fontWeight: '800' },
+  balanceCard: { backgroundColor: '#147653', padding: 21, borderRadius: 21, marginBottom: 13 },
   cardEyebrow: { color: '#b8d8c5', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   balance: { color: '#fff', fontSize: 35, fontWeight: '800', marginTop: 8 },
   balanceSettled: { color: '#b8e2c8' },
@@ -434,16 +439,16 @@ const styles = StyleSheet.create({
   quickActions: { gap: 9, marginBottom: 19 },
   primaryAction: { minHeight: 49, borderRadius: 14, backgroundColor: '#147653', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   actionText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  secondaryAction: { minHeight: 47, borderRadius: 14, borderWidth: 1, borderColor: '#d7e6dc', backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  secondaryActionText: { color: '#176849', fontSize: 13, fontWeight: '700' },
+  secondaryAction: { minHeight: 47, borderRadius: 14, borderWidth: 1, borderColor: '#d7ddff', backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  secondaryActionText: { color: '#4169e1', fontSize: 13, fontWeight: '700' },
   sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2, marginBottom: 9 },
   sectionTitle: { color: '#24372d', fontSize: 16, fontWeight: '800', marginTop: 18, marginBottom: 9 },
   muted: { color: '#87938b', fontSize: 12 },
   orderCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 15, padding: 14, marginBottom: 9 },
   orderHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   orderTitle: { color: '#23372c', fontSize: 14, fontWeight: '700', flex: 1 },
-  status: { color: '#176849', fontSize: 11, fontWeight: '700', backgroundColor: '#e8f2eb', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
-  orderTotal: { color: '#176849', fontSize: 12, fontWeight: '700', marginTop: 8 },
+  status: { color: '#4169e1', fontSize: 11, fontWeight: '700', backgroundColor: '#eef2ff', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
+  orderTotal: { color: '#4169e1', fontSize: 12, fontWeight: '700', marginTop: 8 },
   invoiceNumber: { color: '#53675b', fontSize: 11, fontWeight: '700', marginTop: 7 },
   rejection: { color: '#b3483d', fontSize: 12, marginTop: 7 },
   emptyText: { color: '#87938b', backgroundColor: '#fff', padding: 18, borderRadius: 14, textAlign: 'center', lineHeight: 20 },
@@ -451,7 +456,7 @@ const styles = StyleSheet.create({
   historyAmount: { color: '#147653', fontSize: 14, fontWeight: '800' },
   reversedAmount: { color: '#aab', textDecorationLine: 'line-through' },
   profileCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 18, padding: 20, alignItems: 'center' },
-  avatar: { width: 56, height: 56, borderRadius: 19, backgroundColor: '#dceee2', alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
+  avatar: { width: 56, height: 56, borderRadius: 19, backgroundColor: '#e6f3eb', alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
   avatarText: { color: '#147653', fontSize: 24, fontWeight: '800' },
   profileName: { color: '#193126', fontSize: 18, fontWeight: '800', marginBottom: 4 },
   profileDivider: { height: 1, backgroundColor: '#edf0ed', width: '100%', marginVertical: 18 },
@@ -477,10 +482,10 @@ const styles = StyleSheet.create({
   menuSectionLabel: { color: '#a0aaa3', fontSize: 9, fontWeight: '800', letterSpacing: 1.2, marginBottom: 9, paddingHorizontal: 8 },
   menuItems: { gap: 4 },
   menuItem: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 11, borderRadius: 13 },
-  menuItemActive: { backgroundColor: '#eaf4ed' },
+  menuItemActive: { backgroundColor: '#eef2ff' },
   menuItemText: { color: '#65736b', fontSize: 13, fontWeight: '600', flex: 1 },
-  menuItemTextActive: { color: '#176849', fontWeight: '800' },
-  activeIndicator: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#147653' },
+  menuItemTextActive: { color: '#4169e1', fontWeight: '800' },
+  activeIndicator: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#4169e1' },
   drawerSpacer: { flex: 1 },
   drawerSignOut: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 11, borderTopWidth: 1, borderTopColor: '#edf0ed', marginTop: 12 },
   drawerSignOutText: { color: '#b3483d', fontSize: 13, fontWeight: '700' },

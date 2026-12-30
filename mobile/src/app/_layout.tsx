@@ -34,7 +34,8 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={actorType === "CUSTOMER"}>
         <Stack.Screen name="portal/index" options={{ headerShown: false }} />
-        <Stack.Screen name="portal/new-order" options={{ headerShown: false }} />
+        <Stack.Screen name="portal/new-invoice" options={{ headerShown: false }} />
+        <Stack.Screen name="portal/new-payment" options={{ headerShown: false }} />
         <Stack.Screen name="portal/order/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={!actorType}>

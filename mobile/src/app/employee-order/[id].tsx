@@ -180,7 +180,7 @@ export default function EmployeeOrderDetailsScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}><AppIcon name="back" size={20} /></Pressable>
+          <Pressable style={styles.backButton} onPress={() => router.back()}><AppIcon name="back" size={20} color="#4169e1" /></Pressable>
           <Text style={styles.headerTitle}>Order details</Text>
         </View>
         <View style={styles.center}><Text style={styles.error}>{error ?? 'Order not found.'}</Text></View>
@@ -197,7 +197,7 @@ export default function EmployeeOrderDetailsScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityRole="button">
-          <AppIcon name="back" size={20} color="#1e3b2d" />
+          <AppIcon name="back" size={20} color="#4169e1" />
         </Pressable>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>{order.invoiceNumber ? 'CUSTOMER INVOICE' : 'CUSTOMER ORDER'}</Text>
@@ -337,16 +337,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f5f7f5' },
   flex: { flex: 1 },
   header: { minHeight: 65, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 11, backgroundColor: '#f9fbf9', borderBottomWidth: 1, borderBottomColor: '#e9eeea' },
-  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#e8f2eb', alignItems: 'center', justifyContent: 'center' },
+  backButton: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#eef2ff', alignItems: 'center', justifyContent: 'center' },
   headerCopy: { flex: 1 },
   eyebrow: { color: '#628471', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   headerTitle: { color: '#25382d', fontSize: 16, fontWeight: '800', marginTop: 2 },
-  status: { color: '#176849', backgroundColor: '#e8f2eb', textTransform: 'capitalize', borderRadius: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 6, fontSize: 10, fontWeight: '700' },
+  status: { color: '#4169e1', backgroundColor: '#eef2ff', textTransform: 'capitalize', borderRadius: 9, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 6, fontSize: 10, fontWeight: '700' },
   content: { padding: 16, paddingBottom: 32 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   metaCard: { backgroundColor: '#fff', borderRadius: 15, borderWidth: 1, borderColor: '#e8ede9', padding: 14 },
   metaType: { color: '#24372d', fontSize: 15, fontWeight: '800', marginBottom: 3 },
-  invoiceNumber: { color: '#176849', fontSize: 12, fontWeight: '700', marginTop: 6 },
+  invoiceNumber: { color: '#4169e1', fontSize: 12, fontWeight: '700', marginTop: 6 },
   muted: { color: '#87938b', fontSize: 12, lineHeight: 18, marginTop: 3 },
   notes: { color: '#506158', fontSize: 13, lineHeight: 19, borderTopWidth: 1, borderTopColor: '#edf0ed', paddingTop: 10, marginTop: 10 },
   rejection: { color: '#b3483d', fontSize: 12, marginTop: 8 },
@@ -354,13 +354,13 @@ const styles = StyleSheet.create({
   itemCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 14, padding: 13, marginBottom: 8 },
   itemHeading: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   productName: { flex: 1, color: '#24372d', fontSize: 14, fontWeight: '700' },
-  quantity: { color: '#176849', fontSize: 13, fontWeight: '800' },
+  quantity: { color: '#4169e1', fontSize: 13, fontWeight: '800' },
   priceLabel: { color: '#32463a', fontSize: 11, fontWeight: '700', marginTop: 10, marginBottom: 5 },
   priceInput: { borderWidth: 1, borderColor: '#e2e8e3', backgroundColor: '#f8faf8', borderRadius: 11, paddingHorizontal: 11, paddingVertical: 10, color: '#1d3025', fontSize: 14 },
   reasonInput: { minHeight: 74, marginBottom: 12 },
   creditChoice: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff', borderRadius: 13, borderWidth: 1, borderColor: '#e8ede9', padding: 12, marginTop: 6 },
   checkbox: { width: 23, height: 23, borderWidth: 1, borderColor: '#9aaba0', borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  checkboxActive: { backgroundColor: '#147653', borderColor: '#147653' },
+  checkboxActive: { backgroundColor: '#4169e1', borderColor: '#4169e1' },
   checkmark: { color: '#fff', fontWeight: '800', fontSize: 15 },
   creditChoiceText: { flex: 1, color: '#42564a', fontSize: 12, lineHeight: 17, fontWeight: '600' },
   totalCard: { backgroundColor: '#173d2e', padding: 15, borderRadius: 14, marginTop: 11, marginBottom: 11 },
