@@ -137,6 +137,99 @@ model CustomerAccount {
   @@index([businessId])
 }
 
+model CustomerWorkspaceAccount {
+  id              String   @id @default(uuid()) @db.Uuid
+  registrationKey String   @unique
+  username        String
+  usernameKey     String   @unique
+  customerName    String
+  phone           String
+  passwordHash    String
+  currency        String   @default("USD")
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  invoices CustomerWorkspaceInvoice[]
+  payments CustomerWorkspacePayment[]
+  products CustomerWorkspaceProduct[]
+}
+
+model CustomerWorkspaceProduct {
+  id            String   @id @default(uuid()) @db.Uuid
+  accountId     String   @db.Uuid
+  name          String
+  nameKey       String
+  lastUnitPrice Decimal? @db.Decimal(12, 2)
+  stockQuantity Decimal  @default(0) @db.Decimal(12, 3)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  account CustomerWorkspaceAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, nameKey])
+  @@index([accountId, updatedAt])
+}
+
+model CustomerWorkspaceInvoice {
+  id             String       @id @default(uuid()) @db.Uuid
+  accountId      String       @db.Uuid
+  idempotencyKey String       @db.Uuid
+  invoiceNumber  String?
+  notes          String?
+  collectionDate DateTime
+  amount         Decimal      @db.Decimal(12, 2)
+  status         RecordStatus @default(POSTED)
+  reversedAt     DateTime?
+  reversalReason String?
+  submittedAt    DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  account  CustomerWorkspaceAccount       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  items    CustomerWorkspaceInvoiceItem[]
+  payments CustomerWorkspacePayment[]
+
+  @@unique([accountId, idempotencyKey])
+  @@unique([accountId, invoiceNumber])
+  @@index([accountId, collectionDate, createdAt])
+}
+
+model CustomerWorkspaceInvoiceItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @db.Uuid
+  productName String
+  quantity    Decimal  @db.Decimal(12, 3)
+  unitPrice   Decimal? @db.Decimal(12, 2)
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  invoice CustomerWorkspaceInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+}
+
+model CustomerWorkspacePayment {
+  id             String       @id @default(uuid()) @db.Uuid
+  accountId      String       @db.Uuid
+  idempotencyKey String       @db.Uuid
+  invoiceId      String?      @db.Uuid
+  receiptNumber  String?
+  amount         Decimal      @db.Decimal(12, 2)
+  paymentDate    DateTime     @default(now())
+  status         RecordStatus @default(POSTED)
+  reversedAt     DateTime?
+  reversalReason String?
+  createdAt      DateTime     @default(now())
+
+  account CustomerWorkspaceAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  invoice CustomerWorkspaceInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, idempotencyKey])
+  @@index([accountId, paymentDate, createdAt])
+  @@index([accountId, invoiceId, status])
+}
+
 model CreditEntry {
   id                         String       @id @default(uuid()) @db.Uuid
   businessId                 String       @db.Uuid
@@ -152,6 +245,7 @@ model CreditEntry {
   reversedAt                 DateTime?
   reversedById               String?      @db.Uuid
   reversalReason             String?
+  workspaceTransferredAt     DateTime?
 
   business          Business            @relation(fields: [businessId], references: [id])
   customer          Customer            @relation(fields: [customerId], references: [id])
@@ -181,6 +275,7 @@ model Payment {
   reversedAt                 DateTime?
   reversedById               String?       @db.Uuid
   reversalReason             String?
+  workspaceTransferredAt     DateTime?
 
   business          Business         @relation(fields: [businessId], references: [id])
   customer          Customer         @relation(fields: [customerId], references: [id])
@@ -254,22 +349,23 @@ model AuditLog {
 }
 
 model CustomerOrder {
-  id              String      @id @default(uuid()) @db.Uuid
-  businessId      String      @db.Uuid
-  customerId      String      @db.Uuid
-  idempotencyKey  String      @db.Uuid
-  type            OrderType
-  status          OrderStatus @default(SUBMITTED)
-  invoiceNumber   String?
-  notes           String?
-  rejectionReason String?
-  collectionDate  DateTime?
-  reviewedById    String?     @db.Uuid
-  reviewedAt      DateTime?
-  fulfilledAt     DateTime?
-  submittedAt     DateTime    @default(now())
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  id                     String      @id @default(uuid()) @db.Uuid
+  businessId             String      @db.Uuid
+  customerId             String      @db.Uuid
+  idempotencyKey         String      @db.Uuid
+  type                   OrderType
+  status                 OrderStatus @default(SUBMITTED)
+  invoiceNumber          String?
+  notes                  String?
+  rejectionReason        String?
+  collectionDate         DateTime?
+  reviewedById           String?     @db.Uuid
+  reviewedAt             DateTime?
+  fulfilledAt            DateTime?
+  submittedAt            DateTime    @default(now())
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+  workspaceTransferredAt DateTime?
 
   business      Business            @relation(fields: [businessId], references: [id])
   customer      Customer            @relation(fields: [businessId, customerId], references: [businessId, id])

@@ -14,12 +14,16 @@ import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 export default function LoginScreen() {
-  const { login, loginCustomer } = useAuth();
+  const { login, loginCustomer, registerCustomer } = useAuth();
   const [accountType, setAccountType] = useState<"EMPLOYEE" | "CUSTOMER">("EMPLOYEE");
-  const [businessName, setBusinessName] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [username, setUsername] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [currency, setCurrency] = useState("USD");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -29,17 +33,33 @@ export default function LoginScreen() {
       setError("Enter your email and password.");
       return;
     }
-    if (accountType === "CUSTOMER" && (!businessName.trim() || !phone.trim() || !password)) {
-      setError("Enter your business name, phone number and password.");
-      return;
+    if (accountType === "CUSTOMER") {
+      if (!username.trim() || !password || (registering && (!phone.trim() || !customerName.trim()))) {
+        setError(registering
+          ? "Enter a username, your name, phone number and password."
+          : "Enter your username and password.");
+        return;
+      }
+      if (registering && password !== confirmPassword) {
+        setError("The passwords do not match.");
+        return;
+      }
     }
     setBusy(true);
     setError(null);
     try {
       if (accountType === "EMPLOYEE") {
         await login(email.trim().toLowerCase(), password);
+      } else if (registering) {
+        await registerCustomer({
+          username: username.trim(),
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          password,
+          currency,
+        });
       } else {
-        await loginCustomer(businessName.trim(), phone.trim(), password);
+        await loginCustomer(username.trim(), password);
       }
       // On success this screen is replaced automatically.
     } catch (err) {
@@ -63,11 +83,15 @@ export default function LoginScreen() {
               <Text style={styles.brandMarkText}>+</Text>
             </View>
             <Text style={styles.eyebrow}>HOLY PHARMACY</Text>
-            <Text style={styles.title}>Welcome back</Text>
+            <Text style={styles.title}>
+              {registering ? "Create your customer account" : "Welcome back"}
+            </Text>
             <Text style={styles.subtitle}>
               {accountType === "EMPLOYEE"
                 ? "Sign in to manage customer accounts and payments."
-                : "Sign in to view your account, orders and payment history."}
+                : registering
+                  ? "Your purchases, items, payments and balance stay in your private customer account."
+                  : "Sign in to your independent customer account."}
             </Text>
           </View>
 
@@ -77,6 +101,7 @@ export default function LoginScreen() {
                 style={[styles.accountTab, accountType === "EMPLOYEE" && styles.accountTabActive]}
                 onPress={() => {
                   setAccountType("EMPLOYEE");
+                  setRegistering(false);
                   setError(null);
                 }}
                 accessibilityRole="button"
@@ -119,50 +144,99 @@ export default function LoginScreen() {
               </>
             ) : (
               <>
-                <Text style={styles.label}>Business name</Text>
+                {registering ? (
+                  <>
+                    <Text style={styles.label}>Your name</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Full name"
+                      placeholderTextColor="#9aa69e"
+                      autoCapitalize="words"
+                      value={customerName}
+                      onChangeText={setCustomerName}
+                    />
+                  </>
+                ) : null}
+                <Text style={styles.label}>Username</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. Holy Pharmacy"
+                  placeholder={registering ? "Choose a username" : "Enter your username"}
                   placeholderTextColor="#9aa69e"
-                  autoCapitalize="words"
+                  autoCapitalize="none"
                   autoCorrect={false}
-                  value={businessName}
-                  onChangeText={setBusinessName}
-                />
-                <Text style={styles.label}>Phone number</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Your registered phone number"
-                  placeholderTextColor="#9aa69e"
-                  keyboardType="phone-pad"
                   textContentType="username"
                   returnKeyType="next"
-                  value={phone}
-                  onChangeText={setPhone}
+                  value={username}
+                  onChangeText={setUsername}
                 />
+                {registering ? (
+                  <>
+                    <Text style={styles.label}>Phone number</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Your phone number"
+                      placeholderTextColor="#9aa69e"
+                      keyboardType="phone-pad"
+                      value={phone}
+                      onChangeText={setPhone}
+                    />
+                    <Text style={styles.label}>Currency</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="USD"
+                      placeholderTextColor="#9aa69e"
+                      autoCapitalize="characters"
+                      maxLength={3}
+                      value={currency}
+                      onChangeText={(value) => setCurrency(value.toUpperCase())}
+                    />
+                  </>
+                ) : null}
               </>
             )}
             {accountType === "CUSTOMER" ? (
               <Text style={styles.customerHelp}>
-                A pharmacy Owner or Manager must set up your portal access and share an initial password with you. If you have not received one, contact the pharmacy.
+                {registering
+                  ? "Your customer account is separate from staff customer records."
+                  : "Sign in to your private account, or create an independent customer account below."}
               </Text>
             ) : null}
             <Text style={styles.label}>
-              {accountType === "CUSTOMER" ? "Customer password" : "Password"}
+              {accountType === "CUSTOMER" && registering
+                ? "Create password"
+                : accountType === "CUSTOMER" ? "Customer password" : "Password"}
             </Text>
             <TextInput
               style={styles.input}
-              placeholder={accountType === "CUSTOMER" ? "Enter the password shared by the pharmacy" : "Enter your password"}
+              placeholder={registering ? "At least 8 characters" : "Enter your password"}
               placeholderTextColor="#9aa69e"
               autoCapitalize="none"
               autoCorrect={false}
               secureTextEntry
-              textContentType="password"
-              returnKeyType="done"
+              textContentType={registering ? "newPassword" : "password"}
+              returnKeyType={registering ? "next" : "done"}
               value={password}
               onChangeText={setPassword}
-              onSubmitEditing={onSubmit}
+              onSubmitEditing={registering ? undefined : onSubmit}
             />
+            {accountType === "CUSTOMER" && registering ? (
+              <>
+                <Text style={styles.label}>Confirm password</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Re-enter your password"
+                  placeholderTextColor="#9aa69e"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  secureTextEntry
+                  textContentType="newPassword"
+                  returnKeyType="done"
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  onSubmitEditing={onSubmit}
+                />
+              </>
+            ) : null}
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -174,12 +248,28 @@ export default function LoginScreen() {
               {busy ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.buttonText}>Sign in</Text>
+                <Text style={styles.buttonText}>
+                  {accountType === "CUSTOMER" && registering ? "Create customer account" : "Sign in"}
+                </Text>
               )}
             </Pressable>
+            {accountType === "CUSTOMER" ? (
+              <Pressable
+                style={styles.modeToggle}
+                onPress={() => {
+                  setRegistering((current) => !current);
+                  setError(null);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modeToggleText}>
+                  {registering ? "Already have an account? Sign in" : "New customer? Create an account"}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           <Text style={styles.footer}>
-            {accountType === "EMPLOYEE" ? "Secure access for your team" : "Customer account access is provided by the pharmacy"}
+            {accountType === "EMPLOYEE" ? "Secure access for your team" : "Your customer account is separate from staff records"}
           </Text>
         </View>
       </ScrollView>
@@ -283,5 +373,7 @@ const styles = StyleSheet.create({
   },
   buttonBusy: { opacity: 0.7 },
   buttonText: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  modeToggle: { alignItems: "center", paddingVertical: 13 },
+  modeToggleText: { color: "#4169e1", fontSize: 13, fontWeight: "700" },
   footer: { color: "#9aa59e", textAlign: "center", fontSize: 12, marginTop: 22 },
 });

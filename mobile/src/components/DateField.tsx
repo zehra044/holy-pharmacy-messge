@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { formatDateDisplay, parseDateDisplay } from '../lib/date';
 
 type DateFieldProps = {
   value: string;
@@ -33,8 +34,10 @@ function formatDate(value: Date) {
 
 export default function DateField({ value, onChange, maximumDate, disabled = false }: DateFieldProps) {
   const [visible, setVisible] = useState(false);
+  const [webValue, setWebValue] = useState(() => formatDateDisplay(value));
 
-  function handleValueChange(_event: DateTimePickerChangeEvent, selectedDate: Date) {
+  function handleValueChange(_event: DateTimePickerChangeEvent, selectedDate?: Date) {
+    if (!selectedDate || Number.isNaN(selectedDate.getTime())) return;
     onChange(formatDate(selectedDate));
   }
 
@@ -61,9 +64,13 @@ export default function DateField({ value, onChange, maximumDate, disabled = fal
     return (
       <TextInput
         style={styles.webInput}
-        value={value}
-        onChangeText={onChange}
-        placeholder="YYYY-MM-DD"
+        value={webValue}
+        onChangeText={(input) => {
+          setWebValue(input);
+          const parsed = parseDateDisplay(input);
+          if (parsed) onChange(parsed);
+        }}
+        placeholder="DD/MM/YYYY"
         maxLength={10}
         editable={!disabled}
       />
@@ -80,11 +87,7 @@ export default function DateField({ value, onChange, maximumDate, disabled = fal
         accessibilityLabel={`Choose date, currently ${value}`}
       >
         <Text style={styles.fieldValue}>
-          {parseDate(value).toLocaleDateString(undefined, {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })}
+          {formatDateDisplay(value)}
         </Text>
         <Text style={styles.fieldHint}>{visible ? 'Close calendar' : 'Change date'}</Text>
       </Pressable>
@@ -95,6 +98,8 @@ export default function DateField({ value, onChange, maximumDate, disabled = fal
               value={parseDate(value)}
               mode="date"
               display="spinner"
+              themeVariant="light"
+              textColor="#1d3025"
               maximumDate={maximumDate}
               onValueChange={handleValueChange}
               onDismiss={handleDismiss}

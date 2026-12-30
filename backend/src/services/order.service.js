@@ -85,6 +85,7 @@ async function getOrderById(actor, id, customerOnly = false) {
     where: {
       id,
       businessId: actor.businessId,
+      workspaceTransferredAt: null,
       ...(customerOnly && { customerId: actor.customerId }),
     },
     include: orderInclude,
@@ -234,6 +235,7 @@ async function getOrderByIdempotencyKey(businessId, idempotencyKey) {
 export async function listOrders(actor, { page, limit, type, status }) {
   const where = {
     businessId: actor.businessId,
+    workspaceTransferredAt: null,
     ...(actor.type === 'CUSTOMER' && { customerId: actor.customerId }),
     ...(type && { type }),
     ...(status && { status }),
@@ -260,7 +262,12 @@ export async function getOrder(actor, id) {
 export async function cancelOrder(actor, id) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.customerOrder.findFirst({
-      where: { id, businessId: actor.businessId, customerId: actor.customerId },
+      where: {
+        id,
+        businessId: actor.businessId,
+        customerId: actor.customerId,
+        workspaceTransferredAt: null,
+      },
       include: orderInclude,
     });
     if (!existing) throw httpError(404, 'Order not found');
@@ -268,7 +275,13 @@ export async function cancelOrder(actor, id) {
       throw httpError(409, 'Only submitted or under-review orders can be cancelled');
     }
     const result = await tx.customerOrder.updateMany({
-      where: { id, businessId: actor.businessId, customerId: actor.customerId, status: existing.status },
+      where: {
+        id,
+        businessId: actor.businessId,
+        customerId: actor.customerId,
+        status: existing.status,
+        workspaceTransferredAt: null,
+      },
       data: { status: 'CANCELLED' },
     });
     if (result.count === 0) throw httpError(409, 'The order status changed. Reload and try again.');
@@ -293,7 +306,7 @@ export async function cancelOrder(actor, id) {
 export async function reviewOrder(actor, id, { action, reason, items }) {
   const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.customerOrder.findFirst({
-      where: { id, businessId: actor.businessId },
+      where: { id, businessId: actor.businessId, workspaceTransferredAt: null },
       include: orderInclude,
     });
     if (!existing) throw httpError(404, 'Order not found');
@@ -317,7 +330,12 @@ export async function reviewOrder(actor, id, { action, reason, items }) {
       : null;
     const now = new Date();
     const updated = await tx.customerOrder.updateMany({
-      where: { id, businessId: actor.businessId, status: existing.status },
+      where: {
+        id,
+        businessId: actor.businessId,
+        status: existing.status,
+        workspaceTransferredAt: null,
+      },
       data: {
         status: nextStatus,
         reviewedById: actor.id,
@@ -410,7 +428,7 @@ async function postOrderCredit(tx, actor, order, total, options = {}) {
 export async function fulfillOrder(actor, id, { items, onCredit }) {
   const order = await prisma.$transaction(async (tx) => {
     const existing = await tx.customerOrder.findFirst({
-      where: { id, businessId: actor.businessId },
+      where: { id, businessId: actor.businessId, workspaceTransferredAt: null },
       include: orderInclude,
     });
     if (!existing) throw httpError(404, 'Order not found');
@@ -422,7 +440,12 @@ export async function fulfillOrder(actor, id, { items, onCredit }) {
     const total = await confirmPrices(tx, existing, items);
     const now = new Date();
     const changed = await tx.customerOrder.updateMany({
-      where: { id, businessId: actor.businessId, status: 'APPROVED' },
+      where: {
+        id,
+        businessId: actor.businessId,
+        status: 'APPROVED',
+        workspaceTransferredAt: null,
+      },
       data: { status: 'FULFILLED', fulfilledAt: now, reviewedById: actor.id, reviewedAt: now },
     });
     if (!changed.count) throw httpError(409, 'The order status changed. Reload and try again.');
@@ -455,7 +478,7 @@ export async function fulfillOrder(actor, id, { items, onCredit }) {
 export async function confirmTakenOrder(actor, id, { items }) {
   const order = await prisma.$transaction(async (tx) => {
     const existing = await tx.customerOrder.findFirst({
-      where: { id, businessId: actor.businessId },
+      where: { id, businessId: actor.businessId, workspaceTransferredAt: null },
       include: orderInclude,
     });
     if (!existing) throw httpError(404, 'Order not found');
@@ -467,7 +490,12 @@ export async function confirmTakenOrder(actor, id, { items }) {
     const total = await confirmPrices(tx, existing, items);
     const now = new Date();
     const changed = await tx.customerOrder.updateMany({
-      where: { id, businessId: actor.businessId, status: 'UNDER_REVIEW' },
+      where: {
+        id,
+        businessId: actor.businessId,
+        status: 'UNDER_REVIEW',
+        workspaceTransferredAt: null,
+      },
       data: { status: 'CONFIRMED', fulfilledAt: now, reviewedById: actor.id, reviewedAt: now },
     });
     if (!changed.count) throw httpError(409, 'The record status changed. Reload and try again.');

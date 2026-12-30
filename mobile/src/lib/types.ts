@@ -73,3 +73,47 @@ export type CustomerOrder = {
   items: CustomerOrderItem[];
   creditEntry: { id: string; status: 'POSTED' | 'REVERSED'; amount: string } | null;
 };
+
+export type CustomerWorkspaceInvoice = {
+  id: string;
+  invoiceNumber: string | null;
+  notes: string | null;
+  collectionDate: string;
+  amount: string;
+  totalAmount: string;
+  paidAmount?: string;
+  remainingAmount?: string;
+  status: 'POSTED' | 'REVERSED';
+  reversedAt: string | null;
+  reversalReason: string | null;
+  submittedAt: string;
+  items: {
+    id: string;
+    productName: string;
+    quantity: string;
+    unitPrice: string | null;
+    notes: string | null;
+  }[];
+};
+
+export type CustomerWorkspaceProduct = {
+  id: string;
+  name: string;
+  lastUnitPrice: string | null;
+  stockQuantity: string;
+};
+
+export type CustomerWorkspacePayment = {
+  id: string;
+  receiptNumber: string | null;
+  amount: string;
+  method: string;
+  paymentDate: string;
+  status: 'POSTED' | 'REVERSED';
+  reversalReason: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
+  createdBy: { fullName: string };
+  createdAt: string;
+};

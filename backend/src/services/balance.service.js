@@ -9,7 +9,12 @@ export async function getBalances(businessId, customerIds) {
   const balances = new Map(customerIds.map((id) => [id, ZERO]));
   if (customerIds.length === 0) return balances;
 
-  const where = { businessId, customerId: { in: customerIds }, status: 'POSTED' };
+  const where = {
+    businessId,
+    customerId: { in: customerIds },
+    status: 'POSTED',
+    workspaceTransferredAt: null,
+  };
 
   const [credits, payments] = await Promise.all([
     prisma.creditEntry.groupBy({ by: ['customerId'], where, _sum: { amount: true } }),
@@ -31,7 +36,7 @@ export function formatMoney(decimal) {
 }
 
 export async function getBalanceDetail(businessId, customerId) {
-  const where = { businessId, customerId, status: 'POSTED' };
+  const where = { businessId, customerId, status: 'POSTED', workspaceTransferredAt: null };
 
   const [credits, payments, business] = await Promise.all([
     prisma.creditEntry.aggregate({ where, _sum: { amount: true } }),

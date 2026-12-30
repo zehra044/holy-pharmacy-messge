@@ -59,35 +59,30 @@ export async function requireAuth(req, res, next) {
 export async function requireCustomerAuth(req, res, next) {
   try {
     const payload = verifyRequestToken(req);
-    if (payload.accountType !== 'CUSTOMER' || !payload.customerAccountId) {
+    if (payload.accountType !== 'CUSTOMER' || !payload.customerWorkspaceAccountId) {
       throw unauthorized('Customer authentication required');
     }
 
-    const account = await prisma.customerAccount.findUnique({
-      where: { id: payload.customerAccountId },
+    const account = await prisma.customerWorkspaceAccount.findUnique({
+      where: { id: payload.customerWorkspaceAccountId },
       select: {
         id: true,
-        businessId: true,
-        customerId: true,
+        customerName: true,
+        phone: true,
+        currency: true,
         isActive: true,
-        customer: { select: { isActive: true } },
       },
     });
-    if (
-      !account ||
-      !account.isActive ||
-      !account.customer.isActive ||
-      account.businessId !== payload.businessId ||
-      account.customerId !== payload.customerId
-    ) {
+    if (!account || !account.isActive) {
       throw unauthorized('Invalid or expired token');
     }
 
     req.customer = {
-      accountType: 'CUSTOMER',
       id: account.id,
-      customerId: account.customerId,
-      businessId: account.businessId,
+      accountType: 'CUSTOMER_WORKSPACE',
+      customerName: account.customerName,
+      phone: account.phone,
+      currency: account.currency,
     };
     next();
   } catch (error) {
@@ -99,49 +94,25 @@ export async function requireOrderAuth(req, res, next) {
   try {
     const payload = verifyRequestToken(req);
     if (payload.accountType === 'CUSTOMER') {
-      const account = await prisma.customerAccount.findUnique({
-        where: { id: payload.customerAccountId },
-        select: {
-          id: true,
-          businessId: true,
-          customerId: true,
-          isActive: true,
-          customer: { select: { isActive: true } },
-        },
-      });
-      if (
-        !account ||
-        !account.isActive ||
-        !account.customer.isActive ||
-        account.businessId !== payload.businessId ||
-        account.customerId !== payload.customerId
-      ) {
-        throw unauthorized('Invalid or expired token');
-      }
-      req.orderActor = {
-        type: 'CUSTOMER',
-        id: account.id,
-        businessId: account.businessId,
-        customerId: account.customerId,
-      };
-    } else {
-      if (!payload.userId || !payload.businessId) {
-        throw unauthorized('Employee authentication required');
-      }
-      const user = await prisma.user.findUnique({
-        where: { id: payload.userId },
-        select: { id: true, businessId: true, role: true, isActive: true },
-      });
-      if (!user || !user.isActive || user.businessId !== payload.businessId) {
-        throw unauthorized('Invalid or expired token');
-      }
-      req.orderActor = {
-        type: 'EMPLOYEE',
-        id: user.id,
-        businessId: user.businessId,
-        role: user.role,
-      };
+      throw unauthorized('Customer workspace users cannot access staff order records');
     }
+    if (!payload.userId || !payload.businessId) {
+      throw unauthorized('Employee authentication required');
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true, businessId: true, role: true, isActive: true },
+    });
+    if (!user || !user.isActive || user.businessId !== payload.businessId) {
+      throw unauthorized('Invalid or expired token');
+    }
+    req.orderActor = {
+      type: 'EMPLOYEE',
+      id: user.id,
+      businessId: user.businessId,
+      role: user.role,
+    };
     next();
   } catch (error) {
     next(error);

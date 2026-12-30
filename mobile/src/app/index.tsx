@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -113,22 +113,10 @@ export default function CustomersScreen() {
     [customerStatus, debouncedSearch]
   );
 
-  useEffect(() => {
-    setLoading(true);
-    void loadPage(1, 'replace');
-  }, [loadPage]);
-
-  const loadRef = useRef(loadPage);
-  loadRef.current = loadPage;
-  const skipFirstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
-      if (skipFirstFocus.current) {
-        skipFirstFocus.current = false;
-        return;
-      }
-      void loadRef.current(1, 'replace');
-    }, [])
+      void loadPage(1, 'replace');
+    }, [loadPage])
   );
 
   function onRefresh() {

@@ -4,14 +4,16 @@ type PricedOrderItem = {
 };
 
 function parseQuantityMilli(quantity: string): bigint | null {
-  if (!/^\d+(\.\d{1,3})?$/.test(quantity)) return null;
+  if (!/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(quantity)) return null;
+  if (quantity.startsWith('.')) quantity = `0${quantity}`;
   const [whole, fraction = ''] = quantity.split('.');
   const value = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0') || '0');
   return value > 0n ? value : null;
 }
 
 function parsePriceCents(price: string | null): bigint | null {
-  if (!price || !/^\d+(\.\d{1,2})?$/.test(price)) return null;
+  if (!price || !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(price)) return null;
+  if (price.startsWith('.')) price = `0${price}`;
   const [whole, fraction = ''] = price.split('.');
   const value = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0') || '0');
   return value > 0n ? value : null;

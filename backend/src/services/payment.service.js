@@ -147,7 +147,7 @@ export async function listPayments(actor, { customerId, page, limit }) {
   });
   if (!customer) throw httpError(404, 'Customer not found');
 
-  const where = { businessId: actor.businessId, customerId };
+  const where = { businessId: actor.businessId, customerId, workspaceTransferredAt: null };
 
   const [total, payments] = await Promise.all([
     prisma.payment.count({ where }),

@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,11 +18,13 @@ import AppIcon from '../../components/AppIcon';
 import DateField from '../../components/DateField';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { endOfToday } from '../../lib/date';
 import { formatMoney } from '../../lib/money';
 import { calculateExpectedOrderTotal, calculateLineAmount } from '../../lib/order-money';
-import type { CustomerOrder } from '../../lib/types';
+import type { CustomerWorkspaceInvoice } from '../../lib/types';
 
 type ProductDraft = { key: string; name: string; quantity: string; price: string };
+type SavedProduct = { id: string; name: string; lastUnitPrice: string | null };
 
 function today() {
   const now = new Date();
@@ -34,18 +36,33 @@ function newProduct(): ProductDraft {
   return { key: Crypto.randomUUID(), name: '', quantity: '1', price: '' };
 }
 
+function normalizeDecimal(value: string) {
+  return value.trim().startsWith('.') ? `0${value.trim()}` : value.trim();
+}
+
 export default function NewInvoiceScreen() {
-  const { customerAccount } = useAuth();
-  const currency = customerAccount?.business.currency ?? 'USD';
+  const { customerWorkspace } = useAuth();
+  const currency = customerWorkspace?.currency ?? 'USD';
   const currencySymbol = currency === 'USD' ? '$' : `${currency} `;
   const [items, setItems] = useState<ProductDraft[]>([newProduct()]);
   const [notes, setNotes] = useState('');
-  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [savedProducts, setSavedProducts] = useState<SavedProduct[]>([]);
+  const [activeProductKey, setActiveProductKey] = useState<string | null>(null);
   const [collectionDate, setCollectionDate] = useState(today());
   const [idempotencyKey, setIdempotencyKey] = useState(() => Crypto.randomUUID());
   const [saving, setSaving] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void api<{ products: SavedProduct[] }>('/api/customer-portal/products')
+      .then((result) => {
+        if (active) setSavedProducts(result.products);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const estimatedTotal = calculateExpectedOrderTotal(items.map((item) => ({
     quantity: item.quantity.trim(),
     expectedUnitPrice: item.price.trim() || null,
@@ -61,26 +78,28 @@ export default function NewInvoiceScreen() {
     setAttempted(true);
     setError(null);
     try {
-      const result = await api<{ order: CustomerOrder; alreadyRecorded: boolean }>('/api/orders', {
+      const result = await api<{ invoice: CustomerWorkspaceInvoice; alreadyRecorded: boolean }>(
+        '/api/customer-portal/invoices',
+        {
         method: 'POST',
         body: {
-          type: 'ALREADY_TAKEN',
           idempotencyKey,
           notes: notes.trim() || null,
           collectionDate,
-          invoiceNumber: invoiceNumber.trim(),
+          invoiceNumber: null,
           items: items.map((item) => ({
             productName: item.name.trim(),
-            quantity: item.quantity.trim(),
-            expectedUnitPrice: item.price.trim() || null,
+            quantity: normalizeDecimal(item.quantity),
+            unitPrice: item.price.trim() ? normalizeDecimal(item.price) : null,
           })),
         },
-      });
+        }
+      );
       Alert.alert(
-        result.alreadyRecorded ? 'Invoice already recorded' : 'Invoice recorded',
+        result.alreadyRecorded ? 'Purchase already recorded' : 'Purchase recorded',
         result.alreadyRecorded
-          ? 'This invoice was already recorded. It was not added to your balance a second time.'
-          : 'The invoice has been added to your balance.',
+          ? 'This purchase was already recorded. It was not added to your balance a second time.'
+          : 'The purchase has been added to your balance.',
         [{ text: 'Done', onPress: () => router.replace('/portal') }]
       );
     } catch (err) {
@@ -91,7 +110,7 @@ export default function NewInvoiceScreen() {
       setError(
         err instanceof ApiError
           ? err.details?.join('\n') ?? err.message
-          : 'Could not record this invoice. You can retry safely.'
+          : 'Could not record this purchase. You can retry safely.'
       );
     } finally {
       setSaving(false);
@@ -100,19 +119,15 @@ export default function NewInvoiceScreen() {
 
   function submit() {
     if (saving) return;
-    if (!invoiceNumber.trim() || invoiceNumber.trim().length > 100) {
-      setError('Enter the invoice number shown on your Holy Pharmacy invoice.');
-      return;
-    }
     const invalidItems = items.some((item) =>
       !item.name.trim() ||
-      !/^\d+(\.\d{1,3})?$/.test(item.quantity.trim()) ||
+      !/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(item.quantity.trim()) ||
       Number(item.quantity) <= 0 ||
-      !/^\d+(\.\d{1,2})?$/.test(item.price.trim()) ||
+      !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(item.price.trim()) ||
       Number(item.price) <= 0
     );
     if (invalidItems) {
-      setError('Enter a product name, valid quantity, and unit price for every invoice item.');
+      setError('Enter an item name, valid quantity, and unit price for every purchase item.');
       return;
     }
     if (
@@ -125,14 +140,14 @@ export default function NewInvoiceScreen() {
 
     setError(null);
     if (!estimatedTotal) {
-      setError('Enter a valid quantity and unit price for every invoice item.');
+      setError('Enter a valid quantity and unit price for every purchase item.');
       return;
     }
     Alert.alert(
-      'Add this invoice to your balance?',
-      `Invoice ${invoiceNumber.trim()} will immediately add ${formatMoney(estimatedTotal, currencySymbol)} to your balance. Check the invoice details before continuing.`,
+      'Add this purchase to your balance?',
+      `This purchase will immediately add ${formatMoney(estimatedTotal, currencySymbol)} to your balance. Check the items before continuing.`,
       [
-        { text: 'Review invoice', style: 'cancel' },
+        { text: 'Review purchase', style: 'cancel' },
         { text: 'Add to balance', onPress: () => void saveOrder() },
       ],
     );
@@ -146,63 +161,76 @@ export default function NewInvoiceScreen() {
         </Pressable>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>ACCOUNT RECORD</Text>
-          <Text style={styles.headerTitle}>Record supplier invoice</Text>
+          <Text style={styles.headerTitle}>Purchase</Text>
         </View>
       </View>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.intro}>
-            Enter the items and prices from the invoice Holy Pharmacy gave you. The invoice total will be added to your balance.
+            Record the items and prices for the purchase you received today. The total will be added to your customer balance.
           </Text>
-          <Text style={styles.label}>Invoice number</Text>
-          <TextInput
-            style={styles.input}
-            value={invoiceNumber}
-            onChangeText={setInvoiceNumber}
-            placeholder="Enter the number from your invoice"
-            maxLength={100}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            editable={!attempted}
-          />
-          <Text style={styles.label}>Collection date</Text>
+          <Text style={styles.label}>Purchase date</Text>
           <DateField
             value={collectionDate}
             onChange={setCollectionDate}
-            maximumDate={new Date()}
+            maximumDate={endOfToday()}
             disabled={attempted}
           />
 
           <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>Products</Text>
+            <Text style={styles.sectionTitle}>Items</Text>
             <Text style={styles.optional}>Up to 300</Text>
           </View>
           {items.map((item, index) => {
-            const lineAmount = calculateLineAmount(item.quantity.trim(), item.price.trim() || null);
+            const lineAmount = calculateLineAmount(normalizeDecimal(item.quantity), item.price.trim() ? normalizeDecimal(item.price) : null);
             return (
             <View key={item.key} style={styles.itemCard}>
               <View style={styles.itemHeading}>
-                <Text style={styles.itemNumber}>Product {index + 1}</Text>
+                <Text style={styles.itemNumber}>Item {index + 1}</Text>
                 {items.length > 1 ? (
                   <Pressable
                     onPress={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}
                     disabled={attempted}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove product ${index + 1}`}
+                    accessibilityLabel={`Remove item ${index + 1}`}
                   >
                     <AppIcon name="close" size={18} color="#8a9890" />
                   </Pressable>
                 ) : null}
               </View>
-              <Text style={styles.label}>Product name</Text>
+              <Text style={styles.label}>Item</Text>
               <TextInput
                 style={styles.input}
                 value={item.name}
                 onChangeText={(value) => updateItem(item.key, 'name', value)}
-                placeholder="e.g. Vitamin C"
+                onFocus={() => setActiveProductKey(item.key)}
+                placeholder="Choose a saved item or enter a new one"
                 maxLength={120}
                 editable={!attempted}
               />
+              {activeProductKey === item.key && item.name.trim() && !attempted ? (
+                <View style={styles.suggestions}>
+                  {savedProducts
+                    .filter((product) => product.name.toLocaleLowerCase().startsWith(item.name.trim().toLocaleLowerCase()))
+                    .slice(0, 6)
+                    .map((product) => (
+                      <Pressable
+                        key={product.id}
+                        style={styles.suggestion}
+                        onPress={() => {
+                          updateItem(item.key, 'name', product.name);
+                          if (product.lastUnitPrice) updateItem(item.key, 'price', product.lastUnitPrice);
+                          setActiveProductKey(null);
+                        }}
+                      >
+                        <Text style={styles.suggestionName}>{product.name}</Text>
+                        {product.lastUnitPrice ? (
+                          <Text style={styles.suggestionPrice}>{formatMoney(product.lastUnitPrice, currencySymbol)}</Text>
+                        ) : null}
+                      </Pressable>
+                    ))}
+                </View>
+              ) : null}
               <View style={styles.inlineFields}>
                 <View style={styles.inlineField}>
                   <Text style={styles.label}>Quantity</Text>
@@ -236,23 +264,23 @@ export default function NewInvoiceScreen() {
             </View>
             );
           })}
-          <View style={styles.estimateCard}>
-            <View style={styles.estimateCopy}>
-              <Text style={styles.estimateLabel}>Invoice total</Text>
-              <Text style={styles.estimateHint}>Based on the prices you entered</Text>
-            </View>
-            <Text style={styles.estimateAmount}>
-              {estimatedTotal ? formatMoney(estimatedTotal, currencySymbol) : '—'}
-            </Text>
-          </View>
           <Pressable
             style={[styles.addItem, attempted && styles.disabled]}
             onPress={() => setItems((current) => [...current, newProduct()])}
             disabled={attempted || items.length >= 300}
           >
             <AppIcon name="add" size={18} color="#4169e1" />
-            <Text style={styles.addItemText}>Add another product</Text>
+            <Text style={styles.addItemText}>Add another item</Text>
           </Pressable>
+          <View style={styles.estimateCard}>
+            <View style={styles.estimateCopy}>
+              <Text style={styles.estimateLabel}>Purchase total</Text>
+              <Text style={styles.estimateHint}>Based on the prices you entered</Text>
+            </View>
+            <Text style={styles.estimateAmount}>
+              {estimatedTotal ? formatMoney(estimatedTotal, currencySymbol) : '—'}
+            </Text>
+          </View>
 
           <Text style={styles.label}>Notes <Text style={styles.optional}>Optional</Text></Text>
           <TextInput
@@ -268,18 +296,18 @@ export default function NewInvoiceScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.infoCard}>
             <Text style={styles.infoText}>
-              Submitting this invoice immediately adds its entered total to your balance. Only record a real Holy Pharmacy invoice, and check the invoice number to avoid duplicates.
+              Submitting this purchase immediately adds its total to your customer balance. Each item and price is saved so you can select it next time.
             </Text>
           </View>
           <Pressable style={[styles.submit, saving && styles.disabled]} onPress={() => void submit()} disabled={saving}>
             {saving ? <ActivityIndicator color="#fff" /> : (
               <Text style={styles.submitText}>
-                {attempted ? 'Retry invoice recording' : 'Record invoice & update balance'}
+                {attempted ? 'Retry purchase recording' : 'Record purchase & update balance'}
               </Text>
             )}
           </Pressable>
           <Text style={styles.accountHint}>
-            Submitting as {customerAccount?.customer.name ?? 'your customer account'}
+            Submitting as {customerWorkspace?.customerName ?? 'your customer account'}
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -305,6 +333,10 @@ const styles = StyleSheet.create({
   itemNumber: { color: '#4169e1', fontSize: 13, fontWeight: '800' },
   label: { color: '#32463a', fontSize: 12, fontWeight: '700', marginBottom: 6 },
   input: { backgroundColor: '#f8faf8', borderColor: '#e2e8e3', borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, color: '#1d3025', fontSize: 14, marginBottom: 11 },
+  suggestions: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dfe7e1', borderRadius: 12, marginTop: -7, marginBottom: 11, overflow: 'hidden' },
+  suggestion: { minHeight: 42, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#edf0ed' },
+  suggestionName: { color: '#24372d', fontSize: 13, fontWeight: '600' },
+  suggestionPrice: { color: '#718078', fontSize: 12 },
   inlineFields: { flexDirection: 'row', gap: 10 },
   inlineField: { flex: 1 },
   lineAmount: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: '#edf0ed', paddingTop: 10, marginTop: 1 },

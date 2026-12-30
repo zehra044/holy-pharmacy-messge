@@ -15,103 +15,77 @@ import AppIcon from '../../components/AppIcon';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatMoney, isPositive } from '../../lib/money';
-import { calculateExpectedOrderTotal } from '../../lib/order-money';
-import type { Balance, CustomerOrder, OrderType } from '../../lib/types';
+import { formatDateDisplay } from '../../lib/date';
+import type {
+  Balance,
+  CustomerWorkspaceInvoice,
+  CustomerWorkspacePayment,
+  CustomerWorkspaceProduct,
+} from '../../lib/types';
 
-type Tab = 'HOME' | 'RECORDS' | 'PAYMENTS' | 'PROFILE';
+type Tab = 'HOME' | 'SUMMARY' | 'RECORDS' | 'INVENTORY' | 'PAYMENTS' | 'PROFILE';
 type PortalSummary = {
   balance: Balance;
-  payments: {
-    id: string;
-    amount: string;
-    method: string;
-    paymentDate: string;
-    status: 'POSTED' | 'REVERSED';
-    reversalReason: string | null;
-    createdBy: { fullName: string };
-  }[];
-  credits: {
-    id: string;
-    amount: string;
-    description: string | null;
-    entryDate: string;
-    status: 'POSTED' | 'REVERSED';
-    reversalReason: string | null;
-    createdBy: { fullName: string };
-  }[];
-};
-
-type PortalProfile = {
-  customer: { id: string; name: string; phone: string } | null;
-  business: { name: string; currency: string } | null;
+  invoices: CustomerWorkspaceInvoice[];
+  payments: CustomerWorkspacePayment[];
+  products: CustomerWorkspaceProduct[];
 };
 
 const MENU_ITEMS: { id: Tab; label: string; tabLabel: string; icon: 'home' | 'credit' | 'archive' | 'payments' | 'person' }[] = [
   { id: 'HOME', label: 'Overview', tabLabel: 'Home', icon: 'home' },
-  { id: 'RECORDS', label: 'Supplier invoices', tabLabel: 'Invoices', icon: 'archive' },
+  { id: 'RECORDS', label: 'Purchases', tabLabel: 'Orders', icon: 'archive' },
+  { id: 'INVENTORY', label: 'Inventory', tabLabel: 'Stock', icon: 'credit' },
   { id: 'PAYMENTS', label: 'Payments', tabLabel: 'Payments', icon: 'payments' },
   { id: 'PROFILE', label: 'My profile', tabLabel: 'Profile', icon: 'person' },
 ];
 
-function statusLabel(status: CustomerOrder['status']) {
-  return status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+function statusLabel(status: CustomerWorkspaceInvoice['status']) {
+  return status === 'POSTED' ? 'Recorded' : 'Reversed';
 }
 
 function displayDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDateDisplay(value);
 }
 
 function amountPrefix(currency: string) {
   return currency === 'USD' ? '$' : `${currency} `;
 }
 
-function orderTitle(type: OrderType) {
-  return type === 'REQUEST' ? 'Product request' : 'Products taken';
-}
-
-function OrderCard({ order, currency }: { order: CustomerOrder; currency: string }) {
-  const expectedTotal = calculateExpectedOrderTotal(order.items);
-  const shownTotal = order.totalAmount ?? expectedTotal;
+function InvoiceCard({ invoice, currency }: { invoice: CustomerWorkspaceInvoice; currency: string }) {
+  const isHistoricalCredit = !invoice.invoiceNumber && invoice.items.length === 0;
   return (
     <Pressable
       style={styles.orderCard}
-      onPress={() => router.push({ pathname: '/portal/order/[id]', params: { id: order.id } })}
+      onPress={() => router.push({ pathname: '/portal/order/[id]', params: { id: invoice.id } })}
       accessibilityRole="button"
     >
       <View style={styles.orderHeader}>
-        <Text style={styles.orderTitle}>{orderTitle(order.type)}</Text>
-        <Text style={styles.status}>{statusLabel(order.status)}</Text>
+        <Text style={styles.orderTitle}>{isHistoricalCredit ? 'Historical balance entry' : 'Purchase order'}</Text>
+        <Text style={styles.status}>{statusLabel(invoice.status)}</Text>
       </View>
       <Text style={styles.muted}>
-        {displayDate(order.submittedAt)} · {order.items.length} {order.items.length === 1 ? 'product' : 'products'}
+        {displayDate(invoice.collectionDate)} · {invoice.items.length} {invoice.items.length === 1 ? 'product' : 'products'}
       </Text>
-      {order.invoiceNumber ? (
-        <Text style={styles.invoiceNumber}>Invoice {order.invoiceNumber}</Text>
+      {invoice.invoiceNumber ? (
+        <Text style={styles.invoiceNumber}>Invoice {invoice.invoiceNumber}</Text>
       ) : null}
-      {shownTotal ? (
+      {invoice.amount ? (
         <Text style={styles.orderTotal}>
-          {order.invoiceNumber
-            ? 'Invoice total'
-            : order.totalAmount ? 'Confirmed total' : 'Estimated total'}: {formatMoney(shownTotal, amountPrefix(currency))}
+          Order total: {formatMoney(invoice.amount, amountPrefix(currency))}
         </Text>
       ) : null}
-      {order.status === 'REJECTED' && order.rejectionReason ? (
-        <Text style={styles.rejection}>Reason: {order.rejectionReason}</Text>
+      {invoice.status === 'REVERSED' && invoice.reversalReason ? (
+        <Text style={styles.rejection}>Reversal: {invoice.reversalReason}</Text>
       ) : null}
     </Pressable>
   );
 }
 
 export default function CustomerPortalScreen() {
-  const { customerAccount, logout } = useAuth();
+  const { customerWorkspace, logout } = useAuth();
   const [tab, setTab] = useState<Tab>('HOME');
   const [summary, setSummary] = useState<PortalSummary | null>(null);
-  const [profile, setProfile] = useState<PortalProfile | null>(null);
-  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [invoices, setInvoices] = useState<CustomerWorkspaceInvoice[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -120,14 +94,9 @@ export default function CustomerPortalScreen() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [summaryResponse, profileResponse, orderResponse] = await Promise.all([
-        api<PortalSummary>('/api/customer-portal/summary'),
-        api<PortalProfile>('/api/customer-portal/profile'),
-        api<{ orders: CustomerOrder[] }>('/api/orders?limit=100&page=1'),
-      ]);
+      const summaryResponse = await api<PortalSummary>('/api/customer-portal/summary');
       setSummary(summaryResponse);
-      setProfile(profileResponse);
-      setOrders(orderResponse.orders);
+      setInvoices(summaryResponse.invoices);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load your account.');
     } finally {
@@ -142,71 +111,158 @@ export default function CustomerPortalScreen() {
     }, [load])
   );
 
-  const currency = summary?.balance.currency ?? customerAccount?.business.currency ?? 'USD';
+  const currency = summary?.balance.currency ?? customerWorkspace?.currency ?? 'USD';
   const prefix = amountPrefix(currency);
-  const customerName = profile?.customer?.name ?? customerAccount?.customer.name ?? 'Customer';
-  const businessName = profile?.business?.name ?? customerAccount?.business.name ?? 'Holy Pharmacy';
-  const records = orders.filter((order) => order.type === 'ALREADY_TAKEN');
-  const pendingCount = orders.filter((order) =>
-    ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(order.status)
-  ).length;
+  const customerName = customerWorkspace?.customerName ?? 'Customer';
+  const records = invoices;
 
-  function renderHome() {
+  function renderBalanceCard() {
     if (!summary) return null;
     const outstanding = isPositive(summary.balance.balance);
     return (
-      <>
-        <View style={styles.balanceCard}>
-          <Text style={styles.cardEyebrow}>OUTSTANDING BALANCE</Text>
-          <Text style={[styles.balance, !outstanding && styles.balanceSettled]}>
-            {formatMoney(summary.balance.balance, prefix)}
+      <View style={styles.balanceCard}>
+        <Text style={styles.cardEyebrow}>OUTSTANDING BALANCE</Text>
+        <Text style={[styles.balance, !outstanding && styles.balanceSettled]}>
+          {formatMoney(summary.balance.balance, prefix)}
+        </Text>
+        <Text style={styles.balanceHint}>
+          {outstanding ? 'This is your current amount due.' : 'Your account has no outstanding amount due.'}
+        </Text>
+        <View style={styles.balanceTotals}>
+          <Text style={styles.balanceTotalText}>
+            Credit {formatMoney(summary.balance.totalCredit, prefix)}
           </Text>
-          <Text style={styles.balanceHint}>
-            {outstanding ? 'This is your current amount due.' : 'Your account has no outstanding amount due.'}
+          <Text style={styles.balanceTotalText}>
+            Paid {formatMoney(summary.balance.totalPayments, prefix)}
           </Text>
-          <View style={styles.balanceTotals}>
-            <Text style={styles.balanceTotalText}>
-              Credit {formatMoney(summary.balance.totalCredit, prefix)}
-            </Text>
-            <Text style={styles.balanceTotalText}>
-              Paid {formatMoney(summary.balance.totalPayments, prefix)}
-            </Text>
-          </View>
         </View>
+      </View>
+    );
+  }
 
+  function renderHome() {
+    return (
+      <>
+        {renderBalanceCard()}
         <View style={styles.quickActions}>
           <Pressable style={styles.primaryAction} onPress={() => router.push('/portal/new-invoice')}>
             <AppIcon name="add" color="#fff" size={19} />
-            <Text style={styles.actionText}>Record supplier invoice</Text>
+            <Text style={styles.actionText}>Purchase</Text>
           </Pressable>
           <Pressable style={styles.secondaryAction} onPress={() => router.push('/portal/new-payment')}>
             <AppIcon name="payments" color="#4169e1" size={19} />
-            <Text style={styles.secondaryActionText}>Record cash payment</Text>
+            <Text style={styles.secondaryActionText}>Payment</Text>
           </Pressable>
         </View>
         <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>Your activity</Text>
-          <Text style={styles.muted}>{pendingCount} pending</Text>
+          <Text style={styles.muted}>{invoices.length} recorded</Text>
         </View>
-        {orders.slice(0, 4).map((order) => (
-          <OrderCard key={order.id} order={order} currency={currency} />
+        {invoices.slice(0, 4).map((invoice) => (
+          <InvoiceCard key={invoice.id} invoice={invoice} currency={currency} />
         ))}
-        {orders.length === 0 ? (
-          <Text style={styles.emptyText}>Your supplier invoices will appear here.</Text>
+        {invoices.length === 0 ? (
+          <Text style={styles.emptyText}>Your purchases will appear here.</Text>
         ) : null}
-        <Text style={styles.sectionTitle}>Recent supplier invoices</Text>
-        {records.slice(0, 3).map((order) => (
-          <OrderCard key={order.id} order={order} currency={currency} />
+        <Text style={styles.sectionTitle}>Recent purchases</Text>
+        {records.slice(0, 3).map((invoice) => (
+          <InvoiceCard key={invoice.id} invoice={invoice} currency={currency} />
         ))}
       </>
     );
   }
 
-  function renderOrders(items: CustomerOrder[]) {
+  function renderInvoices(items: CustomerWorkspaceInvoice[]) {
     return items.length ? (
-      items.map((order) => <OrderCard key={order.id} order={order} currency={currency} />)
+      items.map((invoice) => <InvoiceCard key={invoice.id} invoice={invoice} currency={currency} />)
     ) : (
-      <Text style={styles.emptyText}>Nothing to show yet.</Text>
+      <Text style={styles.emptyText}>No purchases recorded yet.</Text>
+    );
+  }
+
+  function renderSummary() {
+    const datedEntries = [
+      ...(summary?.invoices ?? []).map((invoice) => ({
+        kind: 'invoice' as const,
+        date: invoice.collectionDate,
+        sortTime: invoice.submittedAt,
+        invoice,
+      })),
+      ...(summary?.payments ?? []).map((payment) => ({
+        kind: 'payment' as const,
+        date: payment.paymentDate,
+        sortTime: payment.createdAt,
+        payment,
+      })),
+    ].sort((left, right) => left.date.localeCompare(right.date) || left.sortTime.localeCompare(right.sortTime));
+    const includedChanges = datedEntries.reduce((total, entry) => {
+      const posted = entry.kind === 'invoice' ? entry.invoice.status === 'POSTED' : entry.payment.status === 'POSTED';
+      if (!posted) return total;
+      const value = Number(entry.kind === 'invoice' ? entry.invoice.amount : entry.payment.amount);
+      return total + (entry.kind === 'invoice' ? value : -value);
+    }, 0);
+    let runningBalance = Number(summary?.balance.balance ?? 0) - includedChanges;
+    const entries = datedEntries.map((entry) => {
+      const isPosted = entry.kind === 'invoice' ? entry.invoice.status === 'POSTED' : entry.payment.status === 'POSTED';
+      const value = Number(entry.kind === 'invoice' ? entry.invoice.amount : entry.payment.amount);
+      const change = isPosted ? (entry.kind === 'invoice' ? value : -value) : 0;
+      runningBalance += change;
+      return { ...entry, balanceAfter: runningBalance };
+    });
+
+    return (
+      <>
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>Account summary</Text>
+          <Text style={styles.muted}>{entries.length} entries</Text>
+        </View>
+        {entries.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator>
+            <View style={styles.ledgerTable}>
+              <View style={styles.ledgerHeader}>
+                <Text style={styles.ledgerColumn}>Type</Text>
+                <Text style={styles.ledgerDateColumn}>Date</Text>
+                <Text style={styles.ledgerReference}>No.</Text>
+                <Text style={styles.ledgerMoneyColumn}>Amount</Text>
+                <Text style={styles.ledgerMoneyColumn}>Balance</Text>
+              </View>
+              {entries.map((entry) => {
+                const isInvoice = entry.kind === 'invoice';
+                const isPosted = isInvoice ? entry.invoice.status === 'POSTED' : entry.payment.status === 'POSTED';
+                const reference = isInvoice
+                  ? entry.invoice.invoiceNumber ?? '—'
+                  : entry.payment.receiptNumber ?? '—';
+                const value = Number(isInvoice ? entry.invoice.amount : entry.payment.amount);
+                const amount = isInvoice ? value : -value;
+                return (
+                  <Pressable
+                    key={`${entry.kind}-${isInvoice ? entry.invoice.id : entry.payment.id}`}
+                    style={styles.ledgerRow}
+                    onPress={isInvoice
+                      ? () => router.push({ pathname: '/portal/order/[id]', params: { id: entry.invoice.id } })
+                      : undefined}
+                    accessibilityRole={isInvoice ? 'button' : undefined}
+                    accessibilityLabel={isInvoice ? 'Open invoice details' : undefined}
+                  >
+                    <Text style={[styles.ledgerColumn, isInvoice ? styles.ledgerActiveCredit : styles.ledgerActiveDebit]}>
+                      {isInvoice ? 'Invoice' : 'Payment'}
+                    </Text>
+                    <Text style={styles.ledgerDateColumn}>{displayDate(entry.date)}</Text>
+                    <Text style={styles.ledgerReference} numberOfLines={1}>{reference}</Text>
+                    <Text style={[styles.ledgerMoneyColumn, !isPosted && styles.reversedAmount]}>
+                      {amount < 0 ? '−' : ''}{formatMoney(Math.abs(amount).toFixed(2), prefix)}
+                    </Text>
+                    <Text style={styles.ledgerMoneyColumn}>{formatMoney(entry.balanceAfter.toFixed(2), prefix)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+        ) : null}
+        {entries.length === 0 ? (
+          <Text style={styles.emptyText}>Invoices and payments you record will appear here.</Text>
+        ) : null}
+      </>
     );
   }
 
@@ -215,7 +271,7 @@ export default function CustomerPortalScreen() {
       <>
         <Pressable style={styles.primaryAction} onPress={() => router.push('/portal/new-payment')}>
           <AppIcon name="payments" color="#fff" size={19} />
-          <Text style={styles.actionText}>Record cash payment</Text>
+          <Text style={styles.actionText}>Payment</Text>
         </Pressable>
         {!summary?.payments.length ? (
           <Text style={styles.emptyText}>No payments recorded yet.</Text>
@@ -228,9 +284,46 @@ export default function CustomerPortalScreen() {
               </Text>
             </View>
             <Text style={styles.muted}>{displayDate(payment.paymentDate)} · {payment.status.toLowerCase()}</Text>
+            {payment.receiptNumber ? <Text style={styles.muted}>Receipt {payment.receiptNumber}</Text> : null}
+            {payment.invoiceDate ? (
+              <Text style={styles.muted}>
+                Applied to purchase received {displayDate(payment.invoiceDate)}
+                {payment.invoiceNumber ? ` · Invoice ${payment.invoiceNumber}` : ''}
+              </Text>
+            ) : null}
             <Text style={styles.muted}>Recorded by {payment.createdBy.fullName}</Text>
             {payment.reversalReason ? (
               <Text style={styles.rejection}>Reversal: {payment.reversalReason}</Text>
+            ) : null}
+          </View>
+        ))}
+      </>
+    );
+  }
+
+  function renderInventory() {
+    const products = summary?.products ?? [];
+    if (!products.length) {
+      return (
+        <View style={styles.emptyInventory}>
+          <Text style={styles.sectionTitle}>No items in inventory yet</Text>
+          <Text style={styles.emptyText}>Record a purchase and its items will appear here.</Text>
+          <Pressable style={styles.primaryAction} onPress={() => router.push('/portal/new-invoice')}>
+            <AppIcon name="add" color="#fff" size={19} />
+            <Text style={styles.actionText}>Record purchase</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    return (
+      <>
+        <Text style={styles.inventoryHint}>Purchases add items to this list. Stock reduction is not tracked yet.</Text>
+        {products.map((product) => (
+          <View key={product.id} style={styles.historyCard}>
+            <Text style={styles.orderTitle}>{product.name}</Text>
+            {product.lastUnitPrice ? (
+              <Text style={styles.muted}>Price {formatMoney(product.lastUnitPrice, prefix)}</Text>
             ) : null}
           </View>
         ))}
@@ -245,10 +338,10 @@ export default function CustomerPortalScreen() {
           <Text style={styles.avatarText}>{customerName.trim().charAt(0).toUpperCase()}</Text>
         </View>
         <Text style={styles.profileName}>{customerName}</Text>
-        <Text style={styles.muted}>{profile?.customer?.phone ?? customerAccount?.customer.phone}</Text>
+        <Text style={styles.muted}>{customerWorkspace?.phone}</Text>
         <View style={styles.profileDivider} />
-        <Text style={styles.profileLabel}>Business</Text>
-        <Text style={styles.profileValue}>{profile?.business?.name ?? customerAccount?.business.name}</Text>
+        <Text style={styles.profileLabel}>Username</Text>
+        <Text style={styles.profileValue}>{customerWorkspace?.username}</Text>
         <Text style={styles.profileLabel}>Account currency</Text>
         <Text style={styles.profileValue}>{currency}</Text>
       </View>
@@ -258,7 +351,9 @@ export default function CustomerPortalScreen() {
   function renderTab() {
     switch (tab) {
       case 'HOME': return renderHome();
-      case 'RECORDS': return renderOrders(records);
+      case 'SUMMARY': return renderSummary();
+      case 'RECORDS': return renderInvoices(records);
+      case 'INVENTORY': return renderInventory();
       case 'PAYMENTS': return renderPayments();
       case 'PROFILE': return renderProfile();
     }
@@ -276,7 +371,7 @@ export default function CustomerPortalScreen() {
           <AppIcon name="menu" color="#4169e1" size={22} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>{businessName}</Text>
+          <Text style={styles.eyebrow}>CUSTOMER ACCOUNT</Text>
           <Text style={styles.title}>Hello, {customerName.split(' ')[0]}</Text>
         </View>
         <Pressable
@@ -348,7 +443,7 @@ export default function CustomerPortalScreen() {
                 <AppIcon name="home" color="#147653" size={20} />
               </View>
               <View style={styles.drawerBrandCopy}>
-                <Text style={styles.drawerBrandName}>{businessName}</Text>
+                <Text style={styles.drawerBrandName}>Customer account</Text>
                 <Text style={styles.drawerBrandSubtitle}>Customer portal</Text>
               </View>
               <Pressable
@@ -368,12 +463,25 @@ export default function CustomerPortalScreen() {
               <View style={styles.drawerCustomerCopy}>
                 <Text style={styles.drawerCustomerName} numberOfLines={1}>{customerName}</Text>
                 <Text style={styles.drawerCustomerPhone} numberOfLines={1}>
-                  {profile?.customer?.phone ?? customerAccount?.customer.phone}
+                  {customerWorkspace?.phone}
                 </Text>
               </View>
             </View>
 
             <Text style={styles.menuSectionLabel}>YOUR ACCOUNT</Text>
+            <Pressable
+              style={[styles.menuItem, tab === 'SUMMARY' && styles.menuItemActive]}
+              onPress={() => {
+                setTab('SUMMARY');
+                setMenuOpen(false);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: tab === 'SUMMARY' }}
+            >
+              <AppIcon name="credit" size={19} color={tab === 'SUMMARY' ? '#4169e1' : '#829087'} />
+              <Text style={[styles.menuItemText, tab === 'SUMMARY' && styles.menuItemTextActive]}>Summary</Text>
+              {tab === 'SUMMARY' ? <View style={styles.activeIndicator} /> : null}
+            </Pressable>
             <View style={styles.menuItems}>
               {MENU_ITEMS.map((item) => (
                 <Pressable
@@ -453,6 +561,19 @@ const styles = StyleSheet.create({
   rejection: { color: '#b3483d', fontSize: 12, marginTop: 7 },
   emptyText: { color: '#87938b', backgroundColor: '#fff', padding: 18, borderRadius: 14, textAlign: 'center', lineHeight: 20 },
   historyCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 15, padding: 14, marginBottom: 9 },
+  ledgerTable: { minWidth: 560 },
+  ledgerHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
+  ledgerDateColumn: { width: 80, color: '#89958d', fontSize: 10, fontWeight: '700' },
+  ledgerColumn: { width: 60, color: '#89958d', fontSize: 10, fontWeight: '700' },
+  ledgerReference: { width: 72, color: '#89958d', fontSize: 10, fontWeight: '700' },
+  ledgerMoneyColumn: { width: 92, color: '#89958d', fontSize: 10, fontWeight: '700', textAlign: 'right' },
+  ledgerRow: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 12, padding: 10, marginBottom: 7, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ledgerActiveCredit: { color: '#147653' },
+  ledgerActiveDebit: { color: '#4169e1' },
+  ledgerAmount: { flex: 1, color: '#25382d', fontSize: 11, fontWeight: '700', textAlign: 'right' },
+  ledgerBalance: { flex: 1, color: '#147653', fontSize: 11, fontWeight: '800', textAlign: 'right' },
+  inventoryHint: { color: '#718078', fontSize: 12, lineHeight: 18, marginTop: 13, marginBottom: 12 },
+  emptyInventory: { alignItems: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 16, padding: 22, marginTop: 18, gap: 12 },
   historyAmount: { color: '#147653', fontSize: 14, fontWeight: '800' },
   reversedAmount: { color: '#aab', textDecorationLine: 'line-through' },
   profileCard: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 18, padding: 20, alignItems: 'center' },

@@ -27,15 +27,15 @@ You can start developing by editing the files inside the **src/app** directory. 
 
 ## Customer portal
 
-Employees continue to sign in with their work email. An Owner or Manager can open a customer profile and choose **Set up customer portal** to create a separate customer login. Share the registered phone number and initial password with the customer through a private channel. Customers sign in with the business name, their registered phone number, and that password. If business names are not unique, customer sign-in rejects the ambiguous name.
+Employees sign in with their work email. Customers choose **Customer** and register with a username, customer name, phone number, password, and currency. Customer sign-in uses only the username and password. Phone ownership is not verified by the app. The customer side is independent from staff-managed customer records. Customers can record purchases with item details; saved item names and last prices are available for their next purchase, and recorded purchase totals update their customer balance.
 
-Customers choose **Customer** on the sign-in screen. The portal is for recording Holy Pharmacy invoices, not requesting new products. Customers enter the invoice number, collection date, quantities, and prices for up to 300 items; the collection date defaults to today and can be changed with the native date picker. Confirming an invoice immediately posts a customer-attributed credit to that customer's balance, and an invoice number can only be recorded once per business.
+Customers can record purchases they receive, with a purchase date, quantities, and prices for up to 300 items. Dates display as `DD/MM/YYYY` and default to today. A reference number is optional. Posted purchases add to the customer's balance and inventory; saved item names and last prices can be selected on future purchases. Customers can record cash payments against a selected purchase, and posted payments reduce only their customer balance. Inventory quantities increase with purchases; stock reduction is not tracked yet.
 
-Customers can also record cash they have already paid to Holy Pharmacy. Confirming a cash payment immediately reduces their balance and is attributed to their customer account for audit and correction.
+The independent customer migration copies existing customer portal accounts, customer-attributed taken-invoice records and their items, other customer-attributed credits as historical balance entries, and customer-attributed payments. Copied invoice/payment activity is excluded from staff-side balances and history. Old customer portal accounts are deactivated. Pending product requests are not copied. Existing customer usernames are initialized from the saved phone number; new customers choose a username during registration.
 
 On the staff side, Payment reminders lets staff search and select the customers who should receive a reminder. Each selected customer gets a personalized SMS composer one at a time; unselected customers are skipped. The app uses green (`#147653`) for primary actions and positive financial states, and royal blue (`#4169E1`) for navigation, selected options, and secondary actions. Keep the two roles distinct; use neutral surfaces and text for layout and content.
 
-The portal, invoice, and customer-payment endpoints require the additive Prisma migrations in `backend/prisma/migrations`. Before starting the backend with the updated code, apply migrations and regenerate Prisma Client from the `backend` directory:
+Back up the database before deployment. The portal, invoice, and customer-payment endpoints require the Prisma migrations in `backend/prisma/migrations`. Apply migrations and regenerate Prisma Client from the `backend` directory before starting the updated backend:
 
 ```bash
 npx prisma migrate deploy

@@ -132,7 +132,7 @@ export async function listCreditEntries(actor, { customerId, page, limit }) {
   });
   if (!customer) throw httpError(404, 'Customer not found');
 
-  const where = { businessId: actor.businessId, customerId };
+  const where = { businessId: actor.businessId, customerId, workspaceTransferredAt: null };
 
   const [total, entries] = await Promise.all([
     prisma.creditEntry.count({ where }),

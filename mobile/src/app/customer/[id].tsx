@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -32,14 +32,6 @@ type CreditRow = {
   status: "POSTED" | "REVERSED";
   createdBy: { fullName: string };
   reversalReason?: string | null;
-};
-
-type CustomerPortalAccount = {
-  id: string;
-  customerId: string;
-  isActive: boolean;
-  createdAt: string;
-  business: { name: string };
 };
 
 type PaymentRow = {
@@ -154,11 +146,6 @@ export default function CustomerDetailScreen() {
   const [reversing, setReversing] = useState(false);
   const [correctionDraft, setCorrectionDraft] = useState<HistoryItem | null>(null);
   const [correctionMode, setCorrectionMode] = useState(false);
-  const [portalAccount, setPortalAccount] = useState<CustomerPortalAccount | null>(null);
-  const [portalPassword, setPortalPassword] = useState("");
-  const [portalError, setPortalError] = useState<string | null>(null);
-  const [portalModal, setPortalModal] = useState(false);
-  const [creatingPortal, setCreatingPortal] = useState(false);
 
   // One idempotency key per kind of entry, kept until that entry is saved.
   // A retry after a dropped connection reuses the key, so it cannot be recorded twice.
@@ -194,11 +181,6 @@ export default function CustomerDetailScreen() {
           `/api/payments?customerId=${id}&limit=50`,
         ),
       ]);
-      const portal = canManageCustomers
-        ? await api<{ account: CustomerPortalAccount | null }>(
-          `/api/customer-accounts/for-customer/${id}`,
-        )
-        : null;
       if (requestId !== latest.current) return;
 
       const history: HistoryItem[] = [
@@ -228,7 +210,6 @@ export default function CustomerDetailScreen() {
       setCustomer(c.customer);
       setBalance(b.balance);
       setItems(history);
-      if (portal) setPortalAccount(portal.account);
       setError(null);
     } catch (err) {
       if (requestId !== latest.current) return;
@@ -239,11 +220,13 @@ export default function CustomerDetailScreen() {
         setRefreshing(false);
       }
     }
-  }, [id, canManageCustomers]);
+  }, [id]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
 
   function openEdit() {
     if (!customer) return;
@@ -277,37 +260,6 @@ export default function CustomerDetailScreen() {
       );
     } finally {
       setSavingEdit(false);
-    }
-  }
-
-  async function createPortalAccount() {
-    if (!customer || creatingPortal) return;
-    if (portalPassword.length < 8 || portalPassword.length > 128) {
-      setPortalError("Choose an initial password between 8 and 128 characters.");
-      return;
-    }
-    setCreatingPortal(true);
-    setPortalError(null);
-    try {
-      const result = await api<{ account: CustomerPortalAccount }>("/api/customer-accounts", {
-        method: "POST",
-        body: { customerId: customer.id, password: portalPassword },
-      });
-      setPortalAccount(result.account);
-      setPortalModal(false);
-      setPortalPassword("");
-      Alert.alert(
-        "Customer portal access created",
-        `The customer signs in with ${result.account.business.name}, their registered phone number, and the initial password. Share the password privately.`,
-      );
-    } catch (err) {
-      setPortalError(
-        err instanceof ApiError
-          ? err.details?.join("\n") ?? err.message
-          : "Could not create customer portal access.",
-      );
-    } finally {
-      setCreatingPortal(false);
     }
   }
 
@@ -585,30 +537,6 @@ export default function CustomerDetailScreen() {
                 {statusError ? (
                   <Text style={styles.statusError}>{statusError}</Text>
                 ) : null}
-                {canManageCustomers ? (
-                  <Pressable
-                    style={styles.portalButton}
-                    onPress={() => {
-                      if (portalAccount) {
-                        Alert.alert(
-                          "Customer portal access",
-                          `Business name: ${portalAccount.business.name}\nRegistered phone: ${customer.phone}\n\nThe customer signs in using these details and their password.`,
-                        );
-                      } else {
-                        setPortalError(null);
-                        setPortalPassword("");
-                        setPortalModal(true);
-                      }
-                    }}
-                    disabled={!customer.isActive}
-                    accessibilityRole="button"
-                  >
-                    <AppIcon name="person" size={17} color="#4169e1" />
-                    <Text style={styles.portalButtonText}>
-                      {portalAccount ? "Portal access active" : "Set up customer portal"}
-                    </Text>
-                  </Pressable>
-                ) : null}
                 {error ? <Text style={styles.inlineError}>{error}</Text> : null}
 
                 {correctionDraft ? (
@@ -786,91 +714,6 @@ export default function CustomerDetailScreen() {
                   </Pressable>
                 </View>
               </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </Modal>
-      ) : null}
-
-      {portalModal && customer ? (
-        <Modal
-          visible
-          transparent
-          animationType="slide"
-          onRequestClose={() => {
-            if (!creatingPortal) setPortalModal(false);
-          }}
-        >
-          <KeyboardAvoidingView
-            style={styles.editOverlay}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-          >
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => {
-                if (!creatingPortal) setPortalModal(false);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Close portal setup"
-            />
-            <View style={styles.editSheet}>
-              <View style={styles.editHandle} />
-              <View style={styles.editHeading}>
-                <View style={styles.reversalHeadingCopy}>
-                  <Text style={styles.editEyebrow}>CUSTOMER SELF-SERVICE</Text>
-                  <Text style={styles.editTitle}>Set up portal access</Text>
-                </View>
-                <Pressable
-                  style={styles.closeButton}
-                  onPress={() => setPortalModal(false)}
-                  disabled={creatingPortal}
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                >
-                  <AppIcon name="close" size={19} color="#526158" />
-                </Pressable>
-              </View>
-              <Text style={styles.reversalDescription}>
-                Set an initial password for {customer.name}. Share it privately. They will sign in using their phone number and the business ID.
-              </Text>
-              <Text style={styles.inputLabel}>Initial password</Text>
-              <TextInput
-                style={styles.editInput}
-                value={portalPassword}
-                onChangeText={(value) => {
-                  setPortalPassword(value);
-                  setPortalError(null);
-                }}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={128}
-                editable={!creatingPortal}
-              />
-              {portalError ? (
-                <View style={styles.editErrorBox}>
-                  <Text style={styles.editErrorText}>{portalError}</Text>
-                </View>
-              ) : null}
-              <View style={styles.editActions}>
-                <Pressable
-                  style={styles.cancelButton}
-                  onPress={() => setPortalModal(false)}
-                  disabled={creatingPortal}
-                >
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.saveButton, creatingPortal && styles.disabled]}
-                  onPress={() => void createPortalAccount()}
-                  disabled={creatingPortal}
-                >
-                  {creatingPortal ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.saveText}>Create access</Text>
-                  )}
-                </Pressable>
-              </View>
             </View>
           </KeyboardAvoidingView>
         </Modal>

@@ -58,7 +58,12 @@ async function prepareOne(actor, template, currency, customerId, force) {
       return skipped(customerId, customer.name, 'DEACTIVATED', 'Customer is deactivated');
     }
 
-    const where = { businessId: actor.businessId, customerId, status: 'POSTED' };
+    const where = {
+      businessId: actor.businessId,
+      customerId,
+      status: 'POSTED',
+      workspaceTransferredAt: null,
+    };
     const credits = await tx.creditEntry.aggregate({ where, _sum: { amount: true } });
     const payments = await tx.payment.aggregate({ where, _sum: { amount: true } });
     const balance = (credits._sum.amount ?? ZERO).minus(payments._sum.amount ?? ZERO);
