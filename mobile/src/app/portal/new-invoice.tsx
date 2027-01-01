@@ -45,6 +45,7 @@ export default function NewInvoiceScreen() {
   const currency = customerWorkspace?.currency ?? 'USD';
   const currencySymbol = currency === 'USD' ? '$' : `${currency} `;
   const [items, setItems] = useState<ProductDraft[]>([newProduct()]);
+  const [invoiceNumber, setInvoiceNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [savedProducts, setSavedProducts] = useState<SavedProduct[]>([]);
   const [activeProductKey, setActiveProductKey] = useState<string | null>(null);
@@ -86,7 +87,7 @@ export default function NewInvoiceScreen() {
           idempotencyKey,
           notes: notes.trim() || null,
           collectionDate,
-          invoiceNumber: null,
+          invoiceNumber: invoiceNumber.trim(),
           items: items.map((item) => ({
             productName: item.name.trim(),
             quantity: normalizeDecimal(item.quantity),
@@ -119,6 +120,10 @@ export default function NewInvoiceScreen() {
 
   function submit() {
     if (saving) return;
+    if (!invoiceNumber.trim()) {
+      setError('Enter the invoice number.');
+      return;
+    }
     const invalidItems = items.some((item) =>
       !item.name.trim() ||
       !/^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(item.quantity.trim()) ||
@@ -175,6 +180,17 @@ export default function NewInvoiceScreen() {
             onChange={setCollectionDate}
             maximumDate={endOfToday()}
             disabled={attempted}
+          />
+
+          <Text style={styles.label}>Invoice number *</Text>
+          <TextInput
+            style={styles.input}
+            value={invoiceNumber}
+            onChangeText={setInvoiceNumber}
+            placeholder="Enter invoice number"
+            autoCapitalize="characters"
+            maxLength={100}
+            editable={!attempted}
           />
 
           <View style={styles.sectionHeading}>

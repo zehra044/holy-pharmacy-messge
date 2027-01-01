@@ -55,8 +55,7 @@ test('customer workspace invoices accept up to 300 products', () => {
   assert.equal(result.value.items.length, 300);
   assert.equal(result.value.items[0].unitPrice, '2.50');
   const purchaseWithoutInvoiceNumber = validateCustomerWorkspaceInvoice({ ...invoice, invoiceNumber: undefined });
-  assert.deepEqual(purchaseWithoutInvoiceNumber.errors, []);
-  assert.equal(purchaseWithoutInvoiceNumber.value.invoiceNumber, null);
+  assert.ok(purchaseWithoutInvoiceNumber.errors.includes('invoiceNumber is required'));
   assert.ok(validateCustomerWorkspaceInvoice({ ...invoice, items: [...items, items[0]] })
     .errors.includes('items must contain between 1 and 300 products'));
 });

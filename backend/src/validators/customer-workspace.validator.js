@@ -61,7 +61,9 @@ export function validateCustomerWorkspaceInvoice(body) {
   const rawInvoiceNumber = typeof body?.invoiceNumber === 'string'
     ? body.invoiceNumber.trim().replace(/\s+/g, ' ').toUpperCase()
     : '';
-  if (rawInvoiceNumber.length > 100) {
+  if (!rawInvoiceNumber) {
+    errors.push('invoiceNumber is required');
+  } else if (rawInvoiceNumber.length > 100) {
     errors.push('invoiceNumber must be 100 characters or fewer');
   }
 
