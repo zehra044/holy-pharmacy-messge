@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
   ledgerHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
   ledgerDateColumn: { width: 80, color: '#89958d', fontSize: 10, fontWeight: '700' },
   ledgerColumn: { width: 60, color: '#89958d', fontSize: 10, fontWeight: '700' },
-  ledgerReference: { width: 72, color: '#89958d', fontSize: 10, fontWeight: '700' },
+  ledgerReference: { width: 48, color: '#89958d', fontSize: 10, fontWeight: '700' },
   ledgerMoneyColumn: { width: 92, color: '#89958d', fontSize: 10, fontWeight: '700', textAlign: 'right' },
   ledgerRow: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e8ede9', borderRadius: 12, padding: 10, marginBottom: 7, flexDirection: 'row', alignItems: 'center', gap: 8 },
   ledgerActiveCredit: { color: '#147653' },

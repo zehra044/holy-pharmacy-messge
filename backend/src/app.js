@@ -10,6 +10,7 @@ import reminderRoutes from './routes/reminder.routes.js';
 import customerAuthRoutes from './routes/customer-auth.routes.js';
 import customerPortalRoutes from './routes/customer-portal.routes.js';
 import orderRoutes from './routes/order.routes.js';
+import prisma from './config/prisma.js';
 
 // ...
 const app = express();
@@ -42,11 +43,21 @@ app.use('/api/customer-portal', customerPortalRoutes);
 app.use('/api/orders', orderRoutes);
 // ...
 app.use('/api/customers', customerRoutes);
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    message: 'Holy Pharmacy API is running',
-  });
+app.get('/api/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({
+      status: 'ok',
+      message: 'Holy Pharmacy API is running',
+      database: 'connected',
+    });
+  } catch {
+    res.status(503).json({
+      status: 'error',
+      message: 'API is running but database connection failed',
+      database: 'disconnected',
+    });
+  }
 });
 
 app.use('/api/auth', authRoutes);
